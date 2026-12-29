@@ -1,9 +1,10 @@
 import {portraits} from './portraits.js';
 const $=selector=>document.querySelector(selector);
 const send=(action,extra={})=>window.webkit.messageHandlers.guide.postMessage({action,...extra});
-const step={account:0,authorizing:0,loading:1,list:1,settings:2,importing:2,done:3};
+const step={account:0,authorizing:0,exchanging:0,loading:1,list:1,settings:2,importing:2,done:3};
 const busy={
   authorizing:['브라우저에서 로그인을 완료하세요','승인 후 캐릭터 목록을 불러옵니다.'],
+  exchanging:['브라우저 응답을 받았습니다','로그인 서버에서 계정 연결을 확인하고 있습니다.'],
   loading:['캐릭터 목록을 불러오는 중입니다','계정에 있는 PoE 2 캐릭터를 확인하고 있습니다.'],
   importing:['새 빌드를 만드는 중입니다','선택한 항목을 PoB 형식으로 변환하고 있습니다.']
 };
@@ -53,7 +54,7 @@ function display(phase){
   if(section==='busy'){
     $('#busy h2').textContent=busy[phase][0];
     $('#busy p').textContent=busy[phase][1];
-    $('#cancel').textContent=phase==='authorizing'?'연결 취소':'취소하고 로그아웃';
+    $('#cancel').textContent=(phase==='authorizing'||phase==='exchanging')?'연결 취소':'취소하고 로그아웃';
   }else if(section==='roster'){
     $('#provider').textContent=model.provider==='kakao'?'카카오게임즈':'글로벌 GGG';
     const old=$('#league').value;

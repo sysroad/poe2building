@@ -1181,10 +1181,10 @@ index f4a89ca..07d8ef5 100644
  
  -- Generate the quad used to render the line between the two given nodes
 diff --git a/src/Classes/PoEAPI.lua b/src/Classes/PoEAPI.lua
-index cf07ce1..09948bf 100644
+index cf07ce1..4db26b1 100644
 --- a/src/Classes/PoEAPI.lua
 +++ b/src/Classes/PoEAPI.lua
-@@ -1,184 +1,141 @@
+@@ -1,184 +1,155 @@
  local base64 = require("base64")
  local sha = require("sha2")
 -local dkjson = require "dkjson"
@@ -1298,7 +1298,7 @@ index cf07ce1..09948bf 100644
 +		AbortSubScript(listener)
 +		launch.subScripts[listener] = nil
 +	end
-+	self.pending, self.provider, self.authToken, self.tokenExpiry = nil, nil, nil, nil
++	self.pending, self.exchanging, self.provider, self.authToken, self.tokenExpiry = nil, nil, nil, nil, nil
  end
  
 ---- updates main so that API details are saved across restarts
@@ -1356,7 +1356,43 @@ index cf07ce1..09948bf 100644
 -					self:ResetDetails()
 -					callback(nil, errMsg or self.ERROR_NO_AUTH, true)
 -					return
--				end
++	if not server then return callback(nil, "로그인 모듈을 열 수 없습니다.") end
++	local script = server:read("*a")
++	server:close()
++	local id = LaunchSubScript(script, "", "OpenURL", url, state)
++	if not id then return callback(nil, "로그인 창을 열 수 없습니다.") end
++	self.pending, self.listener = true, id
++	local function fail(message)
++		self:ResetDetails()
++		callback(nil, message)
++	end
++	launch.subScripts[id] = {
++		type = "DOWNLOAD",
++		callback = function(code, errMsg, returnedState, port)
++			if generation ~= self.generation then return end
++			self.listener = nil
++			if errMsg == "bind" then return fail("로그인 포트를 열 수 없습니다. 다른 PoB 창을 닫고 다시 시도하세요.") end
++			if type(code) ~= "string" or code == "" or errMsg or returnedState ~= state or
++					not (tonumber(port) == 49082 or tonumber(port) == 49083 or tonumber(port) == 49084) then
++				return fail(errMsg == "timeout" and "로그인 시간이 지났습니다. 다시 시도하세요." or "로그인이 취소되었거나 응답을 확인할 수 없습니다.")
++			end
++			self.exchanging = true
++			local body = "client_id=pob&grant_type=authorization_code&code=" .. encode(code)
++				.. "&redirect_uri=" .. encode("http://localhost:" .. port)
++				.. "&scope=" .. encode(config.scope) .. "&code_verifier=" .. verifier
++			launch:DownloadPage(config.origin .. "/oauth/token", function(response, err)
++				if generation ~= self.generation then return end
++				if err then
++					local status = err:match("^Response code: (%d%d%d)$")
++					if status then
++						return fail("로그인 서버가 인증 요청을 거절했습니다 (HTTP "..status.."). 다시 로그인하세요.")
++					elseif err == "TLS verification failed" then
++						return fail("로그인 서버의 인증서를 확인하지 못했습니다. 시스템 시간과 인증서 설정을 확인하세요.")
++					elseif err == "Request timed out" then
++						return fail("로그인 서버 응답 시간이 초과되었습니다. 잠시 후 다시 시도하세요.")
++					end
++					return fail("로그인 서버에 연결하지 못했습니다. 네트워크 연결을 확인하고 다시 시도하세요.")
+ 				end
 -
 -				if initialState ~= state then
 -					ConPrintf("OAuth state mismatch during authentication")
@@ -1365,7 +1401,13 @@ index cf07ce1..09948bf 100644
 -					self.tokenExpiry = nil
 -					callback(nil, "OAuth state mismatch", true)
 -					return
--				end
++				local result = response and type(response.body) == "string" and dkjson.decode(response.body)
++				local lifetime = type(result) == "table" and tonumber(result.expires_in)
++				if not lifetime or lifetime <= 0 or lifetime > 2^31 or type(result.access_token) ~= "string"
++						or not result.access_token:match("^[%w%._~+/%-=]+$")
++						or type(result.token_type) ~= "string" or result.token_type:lower() ~= "bearer" then
++					return fail("로그인 서버의 응답을 확인할 수 없습니다. 다시 로그인하세요.")
+ 				end
 -				local formText = "client_id=pob&grant_type=authorization_code&code=" .. code .. "&redirect_uri=http://localhost:" .. port .. "&scope=" .. table.concat(scopesOAuth, " ") .. "&code_verifier=" .. code_verifier
 -				launch:DownloadPage("https://www.pathofexile.com/oauth/token", function (response, errMsg)
 -					if errMsg then
@@ -1384,16 +1426,7 @@ index cf07ce1..09948bf 100644
 -				end, { body = formText })
 -			end
 -		}
-+	if not server then return callback(nil, "로그인 모듈을 열 수 없습니다.") end
-+	local script = server:read("*a")
-+	server:close()
-+	local id = LaunchSubScript(script, "", "OpenURL", url, state)
-+	if not id then return callback(nil, "로그인 창을 열 수 없습니다.") end
-+	self.pending, self.listener = true, id
-+	local function fail(message)
-+		self:ResetDetails()
-+		callback(nil, message)
- 	end
+-	end
 -end
 -
 ---- @param endpoint string
@@ -1405,31 +1438,11 @@ index cf07ce1..09948bf 100644
 -			self:ResetDetails()
 -			callback(nil, self.ERROR_NO_AUTH, true)
 -			return
-+	launch.subScripts[id] = {
-+		type = "DOWNLOAD",
-+		callback = function(code, errMsg, returnedState, port)
-+			if generation ~= self.generation then return end
-+			self.listener = nil
-+			if errMsg == "bind" then return fail("로그인 포트를 열 수 없습니다. 다른 PoB 창을 닫고 다시 시도하세요.") end
-+			if type(code) ~= "string" or code == "" or errMsg or returnedState ~= state or
-+					not (tonumber(port) == 49082 or tonumber(port) == 49083 or tonumber(port) == 49084) then
-+				return fail(errMsg == "timeout" and "로그인 시간이 지났습니다. 다시 시도하세요." or "로그인이 취소되었거나 응답을 확인할 수 없습니다.")
-+			end
-+			local body = "client_id=pob&grant_type=authorization_code&code=" .. encode(code)
-+				.. "&redirect_uri=" .. encode("http://localhost:" .. port)
-+				.. "&scope=" .. encode(config.scope) .. "&code_verifier=" .. verifier
-+			launch:DownloadPage(config.origin .. "/oauth/token", function(response, err)
-+				if generation ~= self.generation then return end
-+				local result = not err and response and type(response.body) == "string" and dkjson.decode(response.body)
-+				local lifetime = type(result) == "table" and tonumber(result.expires_in)
-+				if not lifetime or lifetime <= 0 or lifetime > 2^31 or type(result.access_token) ~= "string"
-+						or not result.access_token:match("^[%w%._~+/%-=]+$")
-+						or type(result.token_type) ~= "string" or result.token_type:lower() ~= "bearer"
-+						or (result.scope and (type(result.scope) ~= "string" or not (" "..result.scope.." "):find(" account:characters ", 1, true))) then
-+					return fail("계정 인증 실패" .. (err and err:match("%d%d%d") and " (HTTP "..err:match("%d%d%d")..")" or "") .. ". 캐릭터 조회 권한을 확인하세요.")
++				if result.scope and (type(result.scope) ~= "string" or not (" "..result.scope.." "):find(" account:characters ", 1, true)) then
++					return fail("캐릭터 조회 권한이 없습니다. 로그인할 때 해당 권한을 허용하세요.")
 +				end
 +				self.authToken, self.tokenExpiry = result.access_token, os.time() + lifetime
-+				self.provider, self.pending = provider, nil
++				self.provider, self.pending, self.exchanging = provider, nil, nil
 +				SetForeground()
 +				callback()
 +			end, { body = body, private = true, header = "Content-Type: application/x-www-form-urlencoded" })
@@ -1478,7 +1491,7 @@ index cf07ce1..09948bf 100644
  --- @param policy string
  --- @param url string
  --- @param callback DownloadCallback
-@@ -187,22 +144,22 @@ function PoEAPIClass:DownloadWithRateLimit(policy, url, callback)
+@@ -187,22 +158,22 @@ function PoEAPIClass:DownloadWithRateLimit(policy, url, callback)
  	local timeNext = self.rateLimiter:NextRequestTime(policy, now)
  	if now >= timeNext then
  		local requestId = self.rateLimiter:InsertRequest(policy)
@@ -1507,7 +1520,7 @@ index cf07ce1..09948bf 100644
  	else
  		callback(timeNext, "Response code: 429")
  	end
-@@ -221,5 +178,5 @@ end
+@@ -221,5 +192,5 @@ end
  ---@param name string Character name to fetch
  ---@param callback DownloadCallback
  function PoEAPIClass:DownloadCharacter(realm, name, callback)
@@ -2123,7 +2136,7 @@ index 7b1235d..578783d 100644
  				-- no leading 0 here
  				return string.format("%s_%s", major, minor) .. (isRuthless and "_ruthless" or "")
 diff --git a/src/Launch.lua b/src/Launch.lua
-index eba319e..75e70e7 100644
+index eba319e..91c9d1c 100644
 --- a/src/Launch.lua
 +++ b/src/Launch.lua
 @@ -78,7 +78,7 @@ function launch:OnInit()
@@ -2171,7 +2184,7 @@ index eba319e..75e70e7 100644
  		local curl = require("lcurl.safe")
  		local easy = curl.easy()
  		if requestHeader then
-@@ -283,7 +290,12 @@ function launch:DownloadPage(url, callback, params)
+@@ -283,7 +290,17 @@ function launch:DownloadPage(url, callback, params)
  		easy:setopt_url(url)
  		easy:setopt(curl.OPT_USERAGENT, "Path of Building/]]..self.versionNumber..[[")
  		easy:setopt(curl.OPT_ACCEPT_ENCODING, "")
@@ -2180,12 +2193,17 @@ index eba319e..75e70e7 100644
 +		if private then
 +			easy:setopt(curl.OPT_TIMEOUT, 30)
 +			easy:setopt(curl.OPT_CONNECTTIMEOUT, 10)
-+			easy:setopt(curl.OPT_CAINFO, os.getenv("SSL_CERT_FILE") or "/etc/ssl/cert.pem")
++			-- Our Windows libcurl uses Schannel. A Lua worker has a separate
++			-- environment, so forcing a CA file here can select a Unix path.
++			-- Keep the native Windows certificate and revocation checks.
++			if not (jit and jit.os == "Windows") then
++				easy:setopt(curl.OPT_CAINFO, os.getenv("SSL_CERT_FILE") or "/etc/ssl/cert.pem")
++			end
 +		end
  		if requestBody then
  			easy:setopt(curl.OPT_POST, true)
  			easy:setopt(curl.OPT_POSTFIELDS, requestBody)
-@@ -294,7 +306,7 @@ function launch:DownloadPage(url, callback, params)
+@@ -294,7 +311,7 @@ function launch:DownloadPage(url, callback, params)
  		if proxyURL then
  			easy:setopt(curl.OPT_PROXY, proxyURL)
  		end
@@ -2194,7 +2212,23 @@ index eba319e..75e70e7 100644
  			easy:setopt(curl.OPT_SSL_VERIFYPEER, 0)
  			easy:setopt(curl.OPT_SSL_VERIFYHOST, 0)
  		end
-@@ -317,17 +329,19 @@ function launch:DownloadPage(url, callback, params)
+@@ -312,22 +329,35 @@ function launch:DownloadPage(url, callback, params)
+ 		local errMsg
+ 		if error then
+ 			errMsg = error:msg()
++			if private then
++				-- Do not forward raw request details to the UI or logs.
++				local detail = (errMsg or ""):lower()
++				if detail:find("certificate") or detail:find("ssl") or detail:find("tls") or detail:find("schannel") then
++					errMsg = "TLS verification failed"
++				elseif detail:find("timed out") or detail:find("timeout") then
++					errMsg = "Request timed out"
++				else
++					errMsg = "Connection failed"
++				end
++			end
+ 		elseif code ~= 200 then
+ 			errMsg = "Response code: "..code
  		elseif #responseBody == 0 then
  			errMsg = "No data returned"
  		end

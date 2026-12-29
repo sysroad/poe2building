@@ -96,6 +96,18 @@ internal sealed class Shell : Form
         await Wait("library",async()=>await cards.ExecuteScriptAsync("document.querySelector('#empty')?.hidden===false")=="true");
         ShowCharacter();
         await Wait("character",async()=>await character.ExecuteScriptAsync("document.querySelector('main')?.dataset.phase==='account'")=="true");
+        if(!engine.StartupConsoleHidden)throw new InvalidOperationException("SimpleGraphic startup console was not suppressed.");
+        if(File.Exists(Path.Combine(root,"src","windows-qa.lua"))){
+            await character.ExecuteScriptAsync("document.querySelector('[data-provider=kakao]').click()");
+            await Wait("login callback and character list",async()=>{
+                string state=await character.ExecuteScriptAsync("document.querySelector('main').dataset.phase");
+                string message=await character.ExecuteScriptAsync("document.querySelector('#notice').textContent");
+                if(message!="\"\"" && state=="\"account\"")throw new InvalidOperationException("Account test: "+JsonSerializer.Deserialize<string>(message));
+                return await character.ExecuteScriptAsync("document.querySelector('#cards .hero')?.textContent.includes('시험')")== "true";
+            });
+            await character.ExecuteScriptAsync("document.querySelector('#logout').click()");
+            await Wait("logout",async()=>await character.ExecuteScriptAsync("document.querySelector('main').dataset.phase==='account'")=="true");
+        }
         ShowGuide();
         await Wait("campaign",async()=>await articles.ExecuteScriptAsync("!!document.querySelector('.act-tabs')")=="true");
         ShowEditor("editor");

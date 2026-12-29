@@ -21,6 +21,8 @@ internal sealed class Engine(Shell shell,Panel host,string home,string install)
     delegate int Bridge(int op,nint text,nint response,int capacity);
 
     nint window;
+    StartupConsole? startup;
+    public bool StartupConsoleHidden=>startup?.Hidden==true;
     string? pending,character;
     public bool Attached=>window!=0&&GetParent(window)==host.Handle;
     public void Character(string? command)=>Interlocked.Exchange(ref character,command);
@@ -28,6 +30,7 @@ internal sealed class Engine(Shell shell,Panel host,string home,string install)
     public bool Running {get;private set;}
 
     public void Launch(){
+        startup=new StartupConsole();
         Running=true;
         var worker=new Thread(Run,8<<20){Name="PoB"};
         worker.SetApartmentState(ApartmentState.STA);
@@ -46,7 +49,7 @@ internal sealed class Engine(Shell shell,Panel host,string home,string install)
         finally{
             GC.KeepAlive(bridge);
             foreach(var s in argv)Marshal.FreeCoTaskMem(s);
-            shell.BeginInvoke(()=>{Running=false;window=0;shell.EngineExit(error);});
+            shell.BeginInvoke(()=>{startup?.Dispose();Running=false;window=0;shell.EngineExit(error);});
         }
     }
     void Attach(string message){
@@ -62,6 +65,7 @@ internal sealed class Engine(Shell shell,Panel host,string home,string install)
             if(GetParent(window)!=host.Handle)throw new InvalidOperationException("PoB 창을 연결하지 못했습니다.");
             Resize();
         }
+        startup?.Dispose();
         shell.SetRoot(parts[1]);
     }
     public void Resize(){

@@ -142,6 +142,7 @@ return function()
 			if title then return title, path, xml end
 		end
 	end
+	if state.phase == "authorizing" and main.api.exchanging then update("exchanging") end
 	if changed then
 		changed = false
 		guide.renderCharacter(json.encode(state))

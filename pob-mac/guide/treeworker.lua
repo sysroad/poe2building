@@ -34,7 +34,7 @@ local function fetch(path, asset)
 	if not easy then
 		curl = require("lcurl.safe")
 		easy = assert(curl.easy())
-		assert(easy:setopt(curl.OPT_CAINFO, cert))
+		if not (jit and jit.os == "Windows") then assert(easy:setopt(curl.OPT_CAINFO, cert)) end
 		assert(easy:setopt(curl.OPT_CONNECTTIMEOUT, 10))
 		assert(easy:setopt(curl.OPT_TIMEOUT, 120))
 		assert(easy:setopt(curl.OPT_USERAGENT, "PoE2Builds/TreeCache"))

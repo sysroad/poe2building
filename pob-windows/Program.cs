@@ -13,7 +13,6 @@ internal static class Program
     {
         var root=Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
         Directory.SetCurrentDirectory(root);
-        Environment.SetEnvironmentVariable("SSL_CERT_FILE",Path.Combine(root,"cacert.pem"));
         ApplicationConfiguration.Initialize();
         bool testing=args is ["--verify",_];
         try{

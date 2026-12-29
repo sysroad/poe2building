@@ -75,9 +75,6 @@ def build():
     data = download(base/'data30.zip',
         'https://github.com/Hsiung-Shao/PobTools-zh/releases/download/data-30/PobTools-DataV2-30.zip',
         '7e1d94df79dd5195a12e5ed496e50c920abf049b911d9be81ba0862464612e3d')
-    # The pinned Windows archive contains an HTML error page in place of the CA file.
-    cert = download(cache/'cacert.pem','https://curl.se/ca/cacert-2025-12-02.pem',
-        'f1407d974c5ed87d544bd931a278232e13925177e239fca370619aba63c757b4')
     source=base/'PathOfBuilding-i18n'
     i18n=checkout('mibesr/PathOfBuilding-i18n','pob-v0.2.2',
         '1342ad2a2c0d7002061329cffb6e45440ce55c3b',source,'i18n-mac.patch')
@@ -92,7 +89,6 @@ def build():
         '--self-contained','true','--disable-build-servers','-o',app,*extra)
     extract(upstream,app,lambda f:('/' not in f and f.endswith('.dll')) or f.startswith('SimpleGraphic/Fonts/'))
     extract(data,app,lambda f:f.startswith('Data/poe2/ko-KR/') and f.endswith('.json'))
-    shutil.copy(cert,app)
     shutil.copytree(pob/'runtime/lua',app/'lua')
     src=app/'src'
     shutil.copytree(pob/'src',src,ignore=shutil.ignore_patterns('TreeData'))
@@ -128,12 +124,12 @@ def build():
         run('node',mac/'pack-db.mjs','--out',test,'--version','2026.12.29.1')
         shutil.copy(mac/'tests/roundtrip.xml',test)
         try:
-            subprocess.run([app/'PoE2Builds.exe','--verify',test],cwd=app,check=True,timeout=180)
+            run(sys.executable,win/'tests/verify.py',app,test)
         except Exception:
             for error in app.glob('*-failure.txt'):
                 print(error.read_text(encoding='utf-8'))
             raise
-        print('PASS x64 runtime, library, automatic DB install, editor window, character screen and campaign')
+        print('PASS x64 runtime, library, automatic DB install, editor window, hidden startup console, browser callback, Schannel, mock character list and campaign')
 
 
 if __name__=='__main__':
