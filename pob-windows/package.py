@@ -145,7 +145,7 @@ def build():
             for error in app.glob('*-failure.txt'):
                 print(error.read_text(encoding='utf-8'))
             raise
-        print('PASS x64 runtime, paired trash and rollback, automatic DB install, editor window, no console show event, browser callback, Schannel, direct draft and saved character with gear and skills, logout and campaign')
+        print('PASS x64 runtime, paired trash and rollback, automatic DB install, embedded editor, no console or standalone editor flash, no unexpected minimize, responsive recycle, browser callback, Schannel, direct draft and saved character with gear and skills, logout and campaign')
 
 
 if __name__=='__main__':

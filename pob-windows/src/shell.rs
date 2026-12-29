@@ -1,7 +1,7 @@
 use crate::{
     engine::{self, Engine},
     guide::{self, Guide},
-    library::{Library, configured_root},
+    library::{Library, Staged, configured_root},
     pages::{self, Page},
     system,
 };
@@ -48,7 +48,9 @@ pub enum Event {
     Click(usize),
     Found(Guide),
     Updated(Result<(Guide, bool, String)>),
-    Cards(u64, Result<String>),
+    Cards(u64, Library, Result<Vec<Value>>, &'static str, bool),
+    Recycling,
+    Recycled(Staged, Result<()>),
 }
 static BUS: OnceLock<(isize, mpsc::Sender<Event>)> = OnceLock::new();
 pub fn post(event: Event) {
@@ -343,6 +345,8 @@ struct Shell {
     checking: bool,
     report: bool,
     ticket: u64,
+    rows: Vec<Value>,
+    exit_pending: bool,
     testing: bool,
 }
 impl Shell {
@@ -440,15 +444,21 @@ impl Shell {
         }
         self.ticket += 1;
         let ticket = self.ticket;
-        let lib = self.library.clone();
+        // Parsing every XML while holding the shared mutex would also block
+        // editor actions. Commit only a current snapshot on the UI thread.
+        let mut scan = self.library.lock().unwrap().clone();
         std::thread::spawn(move || {
-            let result = lib
-                .lock()
-                .unwrap()
-                .cards()
-                .map(|cards| json!({"cards":cards,"message":message,"success":ok}).to_string());
-            post(Event::Cards(ticket, result));
+            let result = scan.cards();
+            post(Event::Cards(ticket, scan, result, message, ok));
         });
+    }
+    fn render_cards(&self, message: &str, success: bool) -> Result<()> {
+        if self.tab == Tab::Library
+            && let Some(page) = self.page(self.tab)
+        {
+            page.send(&json!({"cards":self.rows,"message":message,"success":success}).to_string())?;
+        }
+        Ok(())
     }
     fn receive(&mut self, tab: Tab, data: String) -> Result<()> {
         if tab != self.tab || data.len() > 2_100_000 {
@@ -495,14 +505,19 @@ impl Shell {
             }
             "trash" => {
                 let stamp = req["modified"].as_u64().context("modified")?;
-                let result = self
-                    .library
-                    .lock()
-                    .unwrap()
-                    .trash_card(id, stamp, system::recycle);
+                let result = (|| -> Result<PathBuf> {
+                    let mut lib = self.library.lock().unwrap();
+                    let pair = lib.stage_card(id, stamp)?;
+                    let path = pair.original.clone();
+                    engine::enqueue(&mut lib, pair)?;
+                    Ok(path)
+                })();
                 if let Ok(path) = result {
                     engine::deleted(&path);
-                    self.refresh("빌드를 휴지통으로 옮겼습니다.", true);
+                    self.ticket += 1;
+                    self.rows.retain(|row| row["id"] != id);
+                    self.render_cards("", true)?;
+                    self.show_status()?;
                 } else {
                     self.refresh(
                         "휴지통으로 옮기지 못했습니다. 파일 변경 여부와 폴더 권한을 확인하세요.",
@@ -606,6 +621,12 @@ impl Shell {
                 false,
             );
         }
+        self.show_status()
+    }
+    fn show_status(&self) -> Result<()> {
+        if self.library.lock().unwrap().busy() {
+            return self.win.status("휴지통으로 옮기는 중…");
+        }
         let db = self.guide.borrow();
         self.win.status(&format!(
             "앱 {VERSION}   ·   가이드 {}",
@@ -617,6 +638,9 @@ impl Shell {
         ))
     }
     fn handle(&mut self, event: Event) -> Result<bool> {
+        if self.exit_pending && !matches!(event, Event::Recycled(..)) {
+            return Ok(true);
+        }
         match event {
             Event::Resize => self.resize()?,
             Event::Move => {
@@ -675,9 +699,45 @@ impl Shell {
                     self.refresh("파일이나 입력한 내용을 확인해 주세요.", false);
                 }
             }
-            Event::Cards(n, data) if n == self.ticket && self.tab == Tab::Library => {
-                if let Some(page) = self.page(self.tab) {
-                    page.send(&data?)?;
+            Event::Cards(n, scan, result, message, success)
+                if n == self.ticket && self.tab == Tab::Library =>
+            {
+                let rows = result?;
+                let current = self.library.lock().unwrap().commit_scan(scan);
+                if current {
+                    self.rows = rows;
+                    self.render_cards(message, success)?;
+                } else {
+                    self.refresh(message, success);
+                }
+            }
+            Event::Recycling => self.show_status()?,
+            Event::Recycled(pair, result) => {
+                let folder = pair.folder.clone();
+                let result = self.library.lock().unwrap().finish(pair, result);
+                self.show_status()?;
+                if let Err(error) = result {
+                    if self.testing {
+                        return Err(error);
+                    }
+                    self.refresh("", true);
+                    if folder.exists() {
+                        self.notify(
+                            &format!(
+                                "휴지통으로 옮기지 못했습니다. 복구 폴더를 확인하세요.\n{}",
+                                folder.display()
+                            ),
+                            false,
+                        );
+                    } else {
+                        self.notify(
+                            "휴지통으로 옮기지 못했습니다. 보관함에서 원본을 확인하세요.",
+                            false,
+                        );
+                    }
+                }
+                if self.exit_pending && !self.library.lock().unwrap().busy() {
+                    return Ok(false);
                 }
             }
             Event::Found(guide) => self.install(guide)?,
@@ -685,7 +745,13 @@ impl Shell {
             Event::Close => self.engine.close(),
             Event::Exit(result) => {
                 result?;
-                return Ok(false);
+                // Keep pumping completion messages if the user closed the
+                // editor immediately after confirming a recycle operation.
+                if !self.library.lock().unwrap().busy() {
+                    return Ok(false);
+                }
+                self.exit_pending = true;
+                self.engine.child = HWND::default();
             }
             _ => {}
         }
@@ -739,6 +805,8 @@ fn run(root: &Path, home: PathBuf, test: Option<&Path>) -> Result<()> {
         checking: false,
         report: false,
         ticket: 0,
+        rows: Vec::new(),
+        exit_pending: false,
         testing,
     };
     if testing {

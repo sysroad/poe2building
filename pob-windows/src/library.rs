@@ -173,9 +173,45 @@ fn modified(path: &Path) -> Result<u64> {
         .as_millis() as u64)
 }
 
-#[derive(Default)]
+// Moving the pair on the same volume is fast. The Shell operation can
+// take seconds and runs without borrowing Library or holding its mutex.
+#[derive(Debug)]
+pub struct Staged {
+    pub original: PathBuf,
+    pub folder: PathBuf,
+    annotated: bool,
+}
+impl Staged {
+    fn staged_xml(&self) -> PathBuf {
+        self.folder.join(self.original.file_name().unwrap())
+    }
+    fn restore(&self) -> Result<()> {
+        let xml = self.staged_xml();
+        // A concurrent Save As may have reclaimed this name. Preserve both
+        // copies, including their annotations, rather than overwriting either.
+        if xml.try_exists()? {
+            ensure!(
+                !self.original.try_exists()?
+                    && (!self.annotated || !info(&self.original).try_exists()?),
+                "name reused"
+            );
+            fs::rename(&xml, &self.original)?;
+            if self.annotated
+                && let Err(e) = fs::rename(info(&xml), info(&self.original))
+            {
+                let _ = fs::rename(&self.original, &xml);
+                return Err(e.into());
+            }
+        }
+        fs::remove_dir(&self.folder)?;
+        Ok(())
+    }
+}
+
+#[derive(Default, Clone)]
 pub struct Library {
     root: PathBuf,
+    pending: HashMap<PathBuf, PathBuf>,
     // Only the native host resolves opaque ids into paths.
     cards: HashMap<String, (PathBuf, Value)>,
 }
@@ -221,6 +257,9 @@ impl Library {
             .filter_entry(|e| {
                 if e.depth() == 0 {
                     return true;
+                }
+                if e.file_type().is_dir() && self.pending.contains_key(e.path()) {
+                    return false;
                 }
                 e.metadata().is_ok_and(|m| {
                     #[cfg(windows)]
@@ -330,7 +369,10 @@ impl Library {
                 format!("{name} ({i})")
             };
             let path = self.root.join(format!("{title}.xml"));
-            if path.try_exists()? || info(&path).try_exists()? {
+            if self.pending.values().any(|p| p == &path)
+                || path.try_exists()?
+                || info(&path).try_exists()?
+            {
                 continue;
             }
             tmp.persist_noclobber(path)?;
@@ -342,24 +384,27 @@ impl Library {
         self.check(path)?;
         modified(path)
     }
-    pub fn trash_card(
-        &mut self,
-        id: &str,
-        stamp: u64,
-        recycle: fn(&Path) -> Result<()>,
-    ) -> Result<PathBuf> {
+    pub fn commit_scan(&mut self, scan: Self) -> bool {
+        if self.root != scan.root || self.pending != scan.pending {
+            return false;
+        }
+        self.cards = scan.cards;
+        true
+    }
+    pub fn busy(&self) -> bool {
+        !self.pending.is_empty()
+    }
+    pub fn stage_card(&mut self, id: &str, stamp: u64) -> Result<Staged> {
         let (p, row) = self.cards.get(id).context("unknown build")?;
         ensure!(row["modified"] == stamp, "stale card");
         let file = p.clone();
-        self.trash(&file, stamp, recycle)?;
-        Ok(file)
+        self.stage(&file, stamp)
     }
-    pub fn trash(
-        &mut self,
-        path: &Path,
-        stamp: u64,
-        recycle: fn(&Path) -> Result<()>,
-    ) -> Result<()> {
+    pub fn stage(&mut self, path: &Path, stamp: u64) -> Result<Staged> {
+        ensure!(
+            !self.pending.values().any(|p| p == path),
+            "already in progress"
+        );
         ensure!(self.version(path)? == stamp, "stale file");
         let side = info(path);
         let annotated = match fs::symlink_metadata(&side) {
@@ -382,26 +427,50 @@ impl Library {
             .unwrap()
             .join(format!("PoB - {name} ({})", &token()?[..8]));
         fs::create_dir(&dir)?;
-        let staged = dir.join(path.file_name().unwrap());
-        let move_pair = || -> Result<()> {
-            fs::rename(path, &staged)?;
-            if annotated {
-                fs::rename(&side, info(&staged))?;
-            }
-            recycle(&dir)
+        let mut pair = Staged {
+            original: path.to_owned(),
+            folder: dir,
+            annotated: false,
         };
-        if let Err(err) = move_pair() {
-            // Do not overwrite a concurrent save or recursively remove staged user data.
-            for (from, to) in [(info(&staged), side), (staged, path.to_owned())] {
-                if from.exists() && !to.exists() {
-                    let _ = fs::rename(from, to);
-                }
+        let xml = pair.staged_xml();
+        let result = (|| -> Result<()> {
+            ensure!(
+                regular(&fs::symlink_metadata(&pair.folder)?),
+                "linked folder"
+            );
+            fs::rename(path, &xml)?;
+            if annotated {
+                fs::rename(&side, info(&xml))?;
+                pair.annotated = true;
             }
-            let _ = fs::remove_dir(dir);
-            return Err(err);
+            Ok(())
+        })();
+        if let Err(error) = result {
+            let _ = pair.restore();
+            return Err(error);
         }
+        self.pending
+            .insert(pair.folder.clone(), pair.original.clone());
         self.cards.retain(|_, (p, _)| p != path);
-        Ok(())
+        Ok(pair)
+    }
+    pub fn finish(&mut self, pair: Staged, result: Result<()>) -> Result<()> {
+        ensure!(
+            self.pending.remove(&pair.folder).as_ref() == Some(&pair.original),
+            "unknown operation"
+        );
+        let result = result.and_then(|_| {
+            ensure!(
+                !pair.folder.try_exists()?,
+                "휴지통에 폴더를 옮기지 못했습니다."
+            );
+            Ok(())
+        });
+        if result.is_err() {
+            pair.restore()
+                .with_context(|| format!("복구 폴더를 확인하세요. {}", pair.folder.display()))?;
+        }
+        result
     }
 }
 
@@ -434,30 +503,51 @@ mod tests {
             &json!({"title":"기존 카드","league":"SSF","note":"메모"}),
         )?;
         assert!(lib.edit(id, &json!({"source":"file:///etc"})).is_err());
-        assert!(lib.trash_card(id, time - 1, |_| panic!()).is_err());
+        assert!(lib.stage_card(id, time - 1).is_err());
+        let before = lib.clone();
+        let pending = lib.stage_card(id, time)?;
+        assert!(lib.busy() && !lib.commit_scan(before));
+        assert!(lib.cards()?.is_empty() && lib.stage(&file, time).is_err());
         assert!(
-            lib.trash_card(id, time, |_| anyhow::bail!("offline"))
+            lib.finish(pending, Err(anyhow::anyhow!("offline")))
                 .is_err()
         );
+        assert!(!lib.busy());
         assert_eq!(fs::read(&file)?, XML);
         assert_eq!(display_title(&file).unwrap(), "기존 카드");
         let other = root.path().join("outside.xml");
         fs::write(&other, XML)?;
         assert!(lib.version(&other).is_err());
         assert!(lib.version(&lib.root.join("../outside.xml")).is_err());
-        lib.trash_card(id, time, |folder| {
-            fs::rename(
-                folder,
-                folder.parent().unwrap().parent().unwrap().join("Bin"),
-            )?;
-            Ok(())
-        })?;
+        let row = lib.cards()?.pop().unwrap();
+        let pair = lib.stage_card(row["id"].as_str().unwrap(), time)?;
+        fs::rename(&pair.folder, root.path().join("Bin"))?;
+        lib.finish(pair, Ok(()))?;
         assert!(lib.cards()?.is_empty() && !info(&file).exists());
         let bin = root.path().join("Bin/캐릭터.xml");
         assert_eq!(annotation(&bin)["note"], "메모");
         assert_eq!(fs::read(&bin)?, XML);
         assert_eq!(lib.import_file(&bin)?, "캐릭터");
         assert_eq!(lib.import_file(&bin)?, "캐릭터 (2)");
+        Ok(())
+    }
+    #[test]
+    fn a_concurrent_save_survives_a_failed_recycle() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut lib = Library::default();
+        lib.set_root(dir.path())?;
+        lib.import(XML, "original")?;
+        let path = dir.path().join("original.xml");
+        fs::write(info(&path), r#"{"note":"old"}"#)?;
+        let pair = lib.stage(&path, lib.version(&path)?)?;
+        let copy = pair.staged_xml();
+        assert_eq!(lib.import(XML, "original")?, "original (2)");
+        fs::write(&path, b"new save")?;
+        assert!(lib.finish(pair, Err(anyhow::anyhow!("busy"))).is_err());
+        assert_eq!(fs::read(&path)?, b"new save");
+        assert!(!info(&path).exists());
+        assert_eq!(fs::read(&copy)?, XML);
+        assert_eq!(annotation(&copy)["note"], "old");
         Ok(())
     }
     #[test]

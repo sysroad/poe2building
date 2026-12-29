@@ -2,7 +2,7 @@
 // it never waits for the host thread while Win32 is reparenting a window.
 use crate::{
     Event, Tab,
-    library::{self, Library},
+    library::{self, Library, Staged},
     post, slash, system,
 };
 use anyhow::{Context, Result, ensure};
@@ -14,6 +14,7 @@ use std::{
     sync::{
         Arc, Mutex, OnceLock,
         atomic::{AtomicBool, AtomicIsize, Ordering},
+        mpsc,
     },
 };
 use windows::{
@@ -28,6 +29,7 @@ use windows::{
 static SHARED: OnceLock<Bridge> = OnceLock::new();
 struct Bridge {
     testing: bool,
+    recycler: mpsc::Sender<Staged>,
     library: Arc<Mutex<Library>>,
     covered: AtomicBool,
     action: Mutex<Option<String>>,
@@ -100,8 +102,32 @@ impl Engine {
         library: Arc<Mutex<Library>>,
         testing: bool,
     ) -> Result<Self> {
+        let (recycler, jobs) = mpsc::channel::<Staged>();
+        // IFileOperation can wait for Explorer or a volume. Give it its own
+        // STA. The UI and editor can keep handling messages during the move.
+        std::thread::Builder::new()
+            .name("Recycle Bin".into())
+            .spawn(move || {
+                for pair in jobs {
+                    let result = (|| -> Result<()> {
+                        if testing {
+                            crate::shell::verify::wait_for_ui()?;
+                        }
+                        unsafe {
+                            CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+                        }
+                        let result = system::recycle(&pair.folder);
+                        unsafe {
+                            CoUninitialize();
+                        }
+                        result
+                    })();
+                    post(Event::Recycled(pair, result));
+                }
+            })?;
         SHARED
             .set(Bridge {
+                recycler,
                 testing,
                 library,
                 covered: AtomicBool::new(true),
@@ -212,6 +238,15 @@ pub fn command(action: &str, path: Option<&Path>) {
 }
 pub fn character(data: String) {
     *SHARED.get().unwrap().character.lock().unwrap() = Some(data);
+}
+pub fn enqueue(library: &mut Library, pair: Staged) -> Result<()> {
+    if let Err(e) = SHARED.get().unwrap().recycler.send(pair) {
+        return library.finish(
+            e.0,
+            Err(anyhow::anyhow!("휴지통 작업을 시작할 수 없습니다.")),
+        );
+    }
+    Ok(())
 }
 pub fn deleted(path: &Path) {
     SHARED
@@ -329,11 +364,9 @@ impl Bridge {
                 if req["modified"].is_null() {
                     return Ok(Some(lib.version(path)?.to_string()));
                 }
-                lib.trash(
-                    path,
-                    req["modified"].as_u64().context("timestamp")?,
-                    system::recycle,
-                )?;
+                let pair = lib.stage(path, req["modified"].as_u64().context("timestamp")?)?;
+                enqueue(&mut lib, pair)?;
+                post(Event::Recycling);
                 return Ok(Some("ok".into()));
             }
             _ => {}
@@ -349,6 +382,7 @@ mod tests {
     fn draft_can_open_before_the_next_ui_message() -> Result<()> {
         let bridge = Bridge {
             testing: false,
+            recycler: mpsc::channel().0,
             covered: AtomicBool::new(true),
             library: Arc::default(),
             action: Mutex::default(),

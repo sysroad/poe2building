@@ -3,6 +3,17 @@
 use super::*;
 use std::sync::atomic::AtomicBool;
 pub(super) static MINIMIZED: AtomicBool = AtomicBool::new(false);
+// Pause the test worker until a real card has disappeared and the user
+// interface has switched tabs. A synchronous delete must fail this check.
+static HOLD_RECYCLE: AtomicBool = AtomicBool::new(false);
+pub(crate) fn wait_for_ui() -> Result<()> {
+    let start = std::time::Instant::now();
+    while HOLD_RECYCLE.load(Ordering::Acquire) {
+        ensure!(start.elapsed().as_secs() < 10, "UI blocked during recycle");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    Ok(())
+}
 pub(crate) fn trace(step: &str) {
     use std::io::Write;
     if let Ok(app) = std::env::current_exe() {
@@ -24,7 +35,7 @@ pub(super) struct Check {
 }
 impl Check {
     pub(super) fn done(&self) -> bool {
-        self.step == 12
+        self.step == 16
     }
     pub(super) fn tick(&mut self, shell: &mut Shell) -> Result<()> {
         ensure!(
@@ -152,8 +163,48 @@ impl Check {
                 if page(Tab::Guide)?.evaluate("!!document.querySelector('.act-tabs')")? != "true" {
                     return Ok(());
                 }
-                ensure!(engine::console_hidden(), "console flashed during use");
+                shell.display(Tab::Library)?;
+            }
+            12 => {
+                let library = page(Tab::Library)?;
+                if library.evaluate("!!document.querySelector('.card .trash')")? != "true" {
+                    return Ok(());
+                }
+                ensure!(
+                    !shell.library.lock().unwrap().busy(),
+                    "previous recycle pending"
+                );
+                HOLD_RECYCLE.store(true, Ordering::Release);
+                library.evaluate("document.querySelector('.card .trash').click();document.querySelector('#trash button[type=submit]').click()")?;
+            }
+            13 => {
+                if page(Tab::Library)?.evaluate(
+                    "!document.querySelector('.card') && !document.querySelector('#empty').hidden",
+                )? != "true"
+                {
+                    return Ok(());
+                }
+                ensure!(
+                    shell.library.lock().unwrap().busy(),
+                    "missing queued recycle"
+                );
+                shell.display(Tab::Character)?;
+                trace("library updated and changed tabs while recycle worker paused");
+                HOLD_RECYCLE.store(false, Ordering::Release);
+            }
+            14 => {
+                if shell.library.lock().unwrap().busy() {
+                    return Ok(());
+                }
+                ensure!(
+                    shell.library.lock().unwrap().cards()?.is_empty(),
+                    "unexpected staged XML"
+                );
                 shell.editor("editor", None)?;
+            }
+            15 => {
+                ensure!(engine::console_hidden(), "console flashed during use");
+                trace("embedded editor visible, no standalone window or unexpected minimization");
                 shell.engine.close();
             }
             _ => return Ok(()),
