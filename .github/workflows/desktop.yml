@@ -189,21 +189,17 @@ jobs:
             echo "The release already exists. No changes made."
             exit 1
           fi
-          # A deleted release may have left a lightweight tag. Advance it only
-          # to a descendant whose two packages passed the verification above.
-          ref="repos/$GITHUB_REPOSITORY/git"
-          old=$(gh api "$ref/matching-refs/tags/$tag" --jq '.[] | select(.ref=="refs/tags/v0.0.1" and .object.type=="commit") | .object.sha')
-          if [[ -z "$old" ]] && gh api "$ref/ref/tags/$tag" >/dev/null 2>&1; then
-            echo "Refusing to move an annotated tag"
-            exit 1
+          # A pre-existing tag already selects the verified source. Supplying a
+          # historical --target would also request workflow-write permission.
+          old=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[] | select(.ref=="refs/tags/v0.0.1") | .object.sha')
+          if [[ -n "$old" ]]; then
+            test "$old" = "$source"
+            target=(--verify-tag)
+          else
+            test "$source" = "$GITHUB_SHA"
+            target=(--target "$GITHUB_SHA")
           fi
-          if [[ -n "$old" && "$old" != "$source" ]]; then
-            test "$(gh api "repos/$GITHUB_REPOSITORY/compare/$old...$source" --jq .status)" = ahead
-            test "$(gh api "$ref/ref/tags/$tag" --jq .object.sha)" = "$old"
-            gh api -X PATCH "$ref/refs/tags/$tag" -f sha="$source" -F force=false --jq .object.sha
-          fi
-          if [[ -n "$old" ]]; then test "$(gh api "$ref/ref/tags/$tag" --jq .object.sha)" = "$source"; fi
-          gh release create "$tag" --draft --target "$source" --title "PoE 2 Builds 0.0.1" \
+          gh release create "$tag" --draft "${target[@]}" --title "PoE 2 Builds 0.0.1" \
             --notes-file release/0.0.1.md uploads/PoE2-Builds-0.0.1-arm64.dmg \
             uploads/PoE2-Builds-0.0.1-win-x64.zip uploads/PoE2-Guide.sqlite uploads/updates.json uploads/SHA256SUMS
           release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft and .tag_name=="v0.0.1") | .id')
