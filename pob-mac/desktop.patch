@@ -1,0 +1,156 @@
+--- a/engine/system/sys_video.h
++++ b/engine/system/sys_video.h
+@@ -43,6 +43,7 @@
+ 	static sys_IVideo* GetHandle(class sys_IMain* sysHnd);
+ 	static void FreeHandle(sys_IVideo* hnd);
+ 
++	bool editorCovered = false; // Native tabs cover the editor without hiding the host.
+ 	sys_vidSave_s vid;	// Current state
+ 
+ 	virtual	int		Apply(sys_vidSet_s* set) = 0;	// Apply settings
+--- a/engine/system/win/sys_main.cpp
++++ b/engine/system/win/sys_main.cpp
+@@ -741,8 +741,10 @@
+ 
+ 		// Run frame loop
+ 		while (exitFlag == false) {
+-			if (minimized) {
+-				glfwWaitEventsTimeout(0.1);
++			// Wait inside the event loop so input can wake it immediately.
++			// Even when covered, Lua must service login callbacks and saves.
++			if (minimized || video->editorCovered || !video->IsActive()) {
++				glfwWaitEventsTimeout(1.0 / 60.0);
+ 			}
+ 			else {
+ 				glfwPollEvents();
+--- a/ui_api.cpp
++++ b/ui_api.cpp
+@@ -730,6 +730,12 @@
+ 	return 2;
+ }
+ 
++static int l_SetEditorCovered(lua_State* L)
++{
++	GetUIPtr(L)->sys->video->editorCovered = lua_toboolean(L, 1) != 0;
++	return 0;
++}
++
+ static int l_GetScreenScale(lua_State* L)
+ {
+ 	ui_main_c* ui = GetUIPtr(L);
+@@ -2222,6 +2228,7 @@
+ 	ADDFUNC(RenderInit);
+ 	ADDFUNC(GetScreenSize);
+ 	ADDFUNC(GetScreenScale);
++	ADDFUNC(SetEditorCovered);
+ 	ADDFUNC(SetClearColor);
+ 	ADDFUNC(SetDrawLayer);
+ 	ADDFUNC(GetDrawLayer);
+--- a/ui_main.cpp
++++ b/ui_main.cpp
+@@ -86,7 +86,7 @@
+ }
+ 
+ ui_main_c::ui_main_c(sys_IMain* sysHnd, core_IMain* coreHnd)
+-	: sys(sysHnd), core(coreHnd), framesSinceWindowHidden(0)
++	: sys(sysHnd), core(coreHnd)
+ {
+ 	renderer = NULL;
+ }
+@@ -161,23 +161,7 @@
+ {
+ 	sys->SetWorkDir(scriptWorkDir);
+ 	inLua = true;
+-	hasActiveCoroutine = false;
+ 	int err = lua_pcall(L, narg, nret, 1);
+-	lua_getglobal(L, "coroutine");
+-	lua_getfield(L, -1, "_list");
+-	lua_pcall(L, 0, 1, 0);
+-
+-	if (lua_istable(L, -1)) {
+-		lua_pushnil(L);
+-		while (lua_next(L, -2)) {
+-			lua_State* co = lua_tothread(L, -2);
+-			if (co && lua_status(co) == LUA_YIELD) {
+-				hasActiveCoroutine = true;
+-			}
+-			lua_pop(L, 1);
+-		}
+-	}
+-	lua_pop(L, 2);
+ 	inLua = false;
+ 	sys->SetWorkDir();
+ 	if (err && !didExit) {
+@@ -392,27 +376,6 @@
+ 
+ void ui_main_c::Frame()
+ {
+-	// Check for any subscripts we need to run
+-	bool hasSubscript = false;
+-	for (dword i = 0; i < subScriptSize; i++) {
+-		if (subScriptList[i]) {
+-			hasSubscript = true;
+-			break;
+-		}
+-	}
+-	// Always runs 10 frames after finishing the boot process
+-	if (!sys->video->IsVisible() || sys->conWin->IsVisible() || restartFlag || didExit) {
+-		framesSinceWindowHidden = 0;
+-	}
+-	else if (framesSinceWindowHidden <= 10) {
+-		framesSinceWindowHidden++;
+-	}
+-	// Otherwise only runs frames if the mouse is on screen, there is an active coroutine, or there is an active subscript
+-	else if (!sys->video->IsActive() && !sys->video->IsCursorOverWindow() && !hasActiveCoroutine && !hasSubscript) {
+-		sys->Sleep(100);
+-		return;
+-	}	
+-	
+ 	if (renderer) {
+ 		// Prepare for rendering
+ 		renderer->BeginFrame();
+@@ -451,11 +414,6 @@
+ 		// Finish up
+ 		//sys->con->Printf("EndFrame...\n");
+ 		renderer->EndFrame();
+-	}
+-
+-	//sys->con->Printf("Finishing up...\n");
+-	if ( !sys->video->IsActive() && !hasActiveCoroutine && !hasSubscript ) {
+-		sys->Sleep(100);
+ 	}
+ 
+ 	while (restartFlag) {
+--- a/ui_main.h
++++ b/ui_main.h
+@@ -47,9 +47,7 @@
+ 	bool	renderEnable = false;
+ 	int		cursorX = 0;
+ 	int		cursorY = 0;
+-	int		framesSinceWindowHidden = 0;
+ 	volatile bool	inLua = false;
+-	bool	hasActiveCoroutine = false;
+ 	int		ioOpenf = LUA_NOREF;
+ 
+ 	float lastColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+--- a/engine/render/r_main.cpp
++++ b/engine/render/r_main.cpp
+@@ -1105,6 +1105,18 @@
+ {
+ 	inhibitElision = false;
+ 	PumpShaders();
++
++	// Do not blit and swap a full-size surface behind the native tabs.
++	// Finish this ImGui frame and force a redraw when the editor returns.
++	if (sys->video->editorCovered || !sys->video->IsVisible()) {
++		for (int l = 0; l < numLayer; ++l) {
++			layerList[l]->Discard();
++		}
++		ImGui::EndFrame();
++		lastFrameHash = 0;
++		PurgeShaders();
++		return;
++	}
+ 
+ 	std::chrono::time_point endFrameTic = std::chrono::steady_clock::now();
+ 	frameStats.AppendDuration(&FrameStats::midFrameStepDurations, endFrameTic - beginFrameToc);

@@ -51,12 +51,21 @@ end
 -- Verify the running editor, not just the WebView's selected tab.
 local frame = launch.OnFrame
 local bridge = require("poeguide")
-local direct, saved, confirmed, prompt
+local direct, saved, confirmed, prompt, startTime
+local frames = 0
 function launch:OnFrame(...)
     frame(self, ...)
     if self.promptMsg and not prompt then
         prompt = true
         trace("Lua prompt " .. tostring(self.promptMsg):sub(1,500))
+    end
+    if saved and startTime and not bridge.visible() then
+        frames = frames + 1
+        if frames == 12 then
+            trace("12 visible editor frames in " .. (GetTime() - startTime) .. " ms")
+            assert(io.open(os.getenv("POB_USER_DIR") .. "/saved.ok", "w")):close()
+            startTime = nil
+        end
     end
     if saved or not main or main.mode ~= "BUILD" or main.newMode or bridge.visible() then return end
     local b = main.modes.BUILD
@@ -79,6 +88,9 @@ function launch:OnFrame(...)
     assert(xml:find("Rough Greaves", 1, true) and xml:find("Lightning Arrow", 1, true))
     assert(not xml:find("fixture_only", 1, true))
     trace(saved and "saved verified" or "direct verified")
-    local flag = saved and "/saved.ok" or "/direct.ok"
-    assert(io.open(os.getenv("POB_USER_DIR") .. flag, "w")):close()
+    if saved then
+        startTime = GetTime()
+    else
+        assert(io.open(os.getenv("POB_USER_DIR") .. "/direct.ok", "w")):close()
+    end
 end

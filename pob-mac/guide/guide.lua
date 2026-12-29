@@ -28,6 +28,7 @@ if guide.ready then
 			end
 		end
 		guide.start(started)
+		SetEditorCovered(guide.visible())
 		local args, tick = {...}, GetTime()
 		self.bootStep = function()
 			if GetTime() - tick >= 14 then
@@ -62,7 +63,9 @@ function launch:OnFrame(...)
 		advance(self)
 		if boot then return end
 	end
-	self.desktopCovered = guide.visible() and main and (not editorReady or not main.newMode)
+	local covered = guide.visible()
+	SetEditorCovered(covered)
+	self.desktopCovered = covered and main and (not editorReady or not main.newMode)
 	original(self, ...)
 	if not editorReady then
 		editorReady = true

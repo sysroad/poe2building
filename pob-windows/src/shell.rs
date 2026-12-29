@@ -8,7 +8,7 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     path::{Path, PathBuf},
     rc::Rc,
     sync::{Arc, Mutex, OnceLock, mpsc},
@@ -200,6 +200,7 @@ struct Window {
     hwnd: HWND,
     panel: HWND,
     bar: Vec<HWND>,
+    bounds: Cell<RECT>,
 }
 impl Window {
     fn new() -> Result<Self> {
@@ -284,7 +285,12 @@ impl Window {
                 Some(instance),
                 None,
             )?;
-            Ok(Self { hwnd, panel, bar })
+            Ok(Self {
+                hwnd,
+                panel,
+                bar,
+                bounds: Cell::default(),
+            })
         }
     }
     fn status(&self, s: &str) -> Result<()> {
@@ -301,17 +307,21 @@ impl Window {
             if r.bottom <= r.top {
                 return Ok(r);
             }
-            let mut x = 0;
-            for (button, (_, size)) in self.bar.iter().zip(BAR) {
-                let width = if size == 0 {
-                    (r.right - x).max(0)
-                } else {
-                    scale(self.hwnd, size)
-                };
-                MoveWindow(*button, x, 0, width, r.top, true)?;
-                x += width;
+            // Changing tabs does not resize the toolbar or the editor panel.
+            if self.bounds.get() != r {
+                let mut x = 0;
+                for (button, (_, size)) in self.bar.iter().zip(BAR) {
+                    let width = if size == 0 {
+                        (r.right - x).max(0)
+                    } else {
+                        scale(self.hwnd, size)
+                    };
+                    MoveWindow(*button, x, 0, width, r.top, true)?;
+                    x += width;
+                }
+                MoveWindow(self.panel, 0, r.top, r.right, r.bottom - r.top, true)?;
+                self.bounds.set(r);
             }
-            MoveWindow(self.panel, 0, r.top, r.right, r.bottom - r.top, true)?;
             if !child.0.is_null() && IsWindow(Some(child)).as_bool() {
                 let mut old = RECT::default();
                 if GetClientRect(child, &mut old).is_ok()
@@ -346,6 +356,7 @@ struct Shell {
     report: bool,
     ticket: u64,
     rows: Vec<Value>,
+    cards_sent: bool,
     exit_pending: bool,
     testing: bool,
 }
@@ -362,10 +373,10 @@ impl Shell {
         } else {
             HWND::default()
         })?;
-        if r.bottom > r.top {
-            for page in self.pages.iter().flatten() {
-                page.resize(r)?;
-            }
+        if r.bottom > r.top
+            && let Some(page) = self.page(self.tab)
+        {
+            page.resize(r)?;
         }
         Ok(())
     }
@@ -385,38 +396,44 @@ impl Shell {
         if self.testing {
             verify::trace(&format!("show {tab:?}"));
         }
+        let previous = self.tab;
         self.tab = tab;
         engine::cover(tab);
         ACTIVE.store(tab as usize + 1, Ordering::Relaxed);
         unsafe {
-            for button in &self.win.bar {
-                let _ = InvalidateRect(Some(*button), None, false);
+            for changed in [previous, tab] {
+                let _ = InvalidateRect(Some(self.win.bar[changed as usize + 1]), None, false);
             }
-            SetWindowPos(
-                self.win.panel,
-                None,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOACTIVATE
-                    | SWP_NOMOVE
-                    | SWP_NOSIZE
-                    | SWP_NOZORDER
-                    | if tab == Tab::Editor {
-                        SWP_SHOWWINDOW
-                    } else {
-                        SWP_HIDEWINDOW
-                    },
-            )?;
+            if (previous == Tab::Editor) != (tab == Tab::Editor) {
+                SetWindowPos(
+                    self.win.panel,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOACTIVATE
+                        | SWP_NOMOVE
+                        | SWP_NOSIZE
+                        | SWP_NOZORDER
+                        | if tab == Tab::Editor {
+                            SWP_SHOWWINDOW
+                        } else {
+                            SWP_HIDEWINDOW
+                        },
+                )?;
+            }
+        }
+        if previous != tab
+            && let Some(page) = self.page(previous)
+        {
+            page.show(false, false)?;
         }
         self.resize()?;
         let foreground =
             unsafe { GetForegroundWindow() == self.win.hwnd && !IsIconic(self.win.hwnd).as_bool() };
-        for t in TABS {
-            if let Some(page) = self.page(t) {
-                page.show(t == tab, foreground)?;
-            }
+        if let Some(page) = self.page(tab) {
+            page.show(true, foreground)?;
         }
         match tab {
             Tab::Editor => {
@@ -461,11 +478,20 @@ impl Shell {
         Ok(())
     }
     fn receive(&mut self, tab: Tab, data: String) -> Result<()> {
-        if tab != self.tab || data.len() > 2_100_000 {
+        if data.len() > 2_100_000 {
             return Ok(());
         }
         let req: Value = serde_json::from_str(&data)?;
         let action = req["action"].as_str().context("action")?;
+        if tab == Tab::Library && action == "list" {
+            // The first navigation may finish after the user switched away.
+            self.cards_sent = false;
+            self.refresh("", true);
+            return Ok(());
+        }
+        if tab != self.tab {
+            return Ok(());
+        }
         if tab == Tab::Character {
             if action == "library" {
                 return self.display(Tab::Library);
@@ -493,7 +519,6 @@ impl Shell {
         let id = req["id"].as_str().unwrap_or("");
         let title = req["title"].as_str().unwrap_or("");
         match action {
-            "list" => self.refresh("", true),
             "new" => self.editor("new", None)?,
             "open" => {
                 let path = self.library.lock().unwrap().resolve(id)?;
@@ -705,8 +730,12 @@ impl Shell {
                 let rows = result?;
                 let current = self.library.lock().unwrap().commit_scan(scan);
                 if current {
-                    self.rows = rows;
-                    self.render_cards(message, success)?;
+                    // Retain the existing card DOM, filters and scroll position on a warm switch.
+                    if !self.cards_sent || !message.is_empty() || self.rows != rows {
+                        self.rows = rows;
+                        self.render_cards(message, success)?;
+                        self.cards_sent = true;
+                    }
                 } else {
                     self.refresh(message, success);
                 }
@@ -806,6 +835,7 @@ fn run(root: &Path, home: PathBuf, test: Option<&Path>) -> Result<()> {
         report: false,
         ticket: 0,
         rows: Vec::new(),
+        cards_sent: false,
         exit_pending: false,
         testing,
     };

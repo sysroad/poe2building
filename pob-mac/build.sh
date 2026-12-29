@@ -29,6 +29,7 @@ apply_local_patch() {
 }
 apply_local_patch . "$here/i18n-mac.patch"
 apply_local_patch SimpleGraphic "$here/retina.patch"
+apply_local_patch SimpleGraphic "$here/desktop.patch"
 apply_local_patch PathOfBuilding-PoE2 "$here/poe2.patch"
 if [[ ! -f ../data30.zip ]]; then
     curl -fL --retry 3 https://github.com/Hsiung-Shao/PobTools-zh/releases/download/data-30/PobTools-DataV2-30.zip -o ../data30.zip

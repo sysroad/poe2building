@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import shutil
 import subprocess
+import tempfile
 
 root = Path(__file__).resolve().parents[1]
 cache = root / 'storage/pob-mac/win'
@@ -15,41 +16,35 @@ def run(*args):
     subprocess.run(args, cwd=source, check=True)
 
 
-def prepare_windows(folder):
-    # Hide before CreateWindowEx. Keep the print hook and explicit error console.
-    console = folder / 'sys_console.cpp'
-    code = console.read_bytes().replace(b'\r\n', b'\n')
-    for before, after in [
-        (b'#define SCON_STYLE WS_VISIBLE | WS_OVERLAPPED', b'#define SCON_STYLE WS_OVERLAPPED'),
-        (b'shown = true;\n\n\tInstallPrintHook();', b'shown = false;\n\n\tInstallPrintHook();')
-    ]:
-        if code.count(before) != 1 and code.count(after) != 1:
-            raise ValueError('Unexpected SimpleGraphic console source')
-        code = code.replace(before, after)
-    console.write_bytes(code)
+patches = [root / 'pob-mac/desktop.patch', root / 'windows-engine/embedded.patch']
 
-    # RenderInit runs before the Lua bridge can supply the GLFW handle.
-    # A saved maximized state also shows a hidden window on Windows.
-    # Let the host own visibility, position and size, even on vid_apply.
-    video = folder / 'sys_video.cpp'
-    code = video.read_text(encoding='utf-8')
-    if '// Embedded PoB window' not in code:
-        start = code.index('\tif (initialised) {', code.index('vid.pos[1] = wrec.top;'))
-        end = code.index('\t\tignoreDpiScale = ShouldIgnoreDpiScale();', start)
-        code = code[:start] + '\t// Embedded PoB window\n\tif (!initialised) {\n' + code[end:]
-        start = code.index('\t\tglfwSetWindowPos(wnd, vid.pos[0], vid.pos[1]);')
-        end = code.index('\t\t// Clear early', start)
-        code = code[:start] + '\t\tglfwPollEvents();\n' + code[end:]
-        start = code.index('\tif (vis) {', code.index('void sys_video_c::SetVisible(bool vis)'))
-        end = code.index('\n}', start)
-        code = code[:start] + '\tif (!vis) glfwHideWindow(wnd);' + code[end:]
-        code = code.replace('if (initialised) {\n\t\tglfwFocusWindow(wnd);',
-                            'if (IsVisible()) {\n\t\tglfwFocusWindow(wnd);')
-    if ('glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE)' not in code
-            or 'if (IsVisible()) {\n\t\tglfwFocusWindow(wnd);' not in code
-            or any(call in code for call in ('glfwShowWindow(', 'glfwMaximizeWindow(', 'glfwRestoreWindow('))):
-        raise ValueError('Unexpected SimpleGraphic video source')
-    video.write_text(code, encoding='utf-8', newline='\n')
+
+def engine_digest():
+    return hashlib.sha256(Path(__file__).read_bytes() + b''.join(p.read_bytes() for p in patches)).hexdigest()
+
+
+def prepare_windows():
+    # Rebuild the generated files from the pinned commit even if the local build
+    # cache holds an earlier patch. Never touch the separate Mac checkout.
+    with tempfile.TemporaryDirectory(dir=cache) as directory:
+        work = Path(directory)
+        subprocess.run(['git', 'init', '-q'], cwd=work, check=True)
+        files = []
+        for patch in patches:
+            for line in patch.read_bytes().splitlines():
+                if not line.startswith(b'--- a/'):
+                    continue
+                name = line[6:].decode()
+                path = work / name
+                files.append(path)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(subprocess.check_output(['git', 'show', revision + ':' + name], cwd=source))
+            subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', patch],
+                           check=True, cwd=work)
+        for path in files:
+            target = source / path.relative_to(work)
+            if path.read_bytes() != target.read_bytes():
+                shutil.copyfile(path, target)
 
 
 def build():
@@ -60,7 +55,7 @@ def build():
     run('git', 'checkout', '--detach', revision)
     run('git', 'submodule', 'update', '--init', '--depth=1', '--jobs=4')
 
-    prepare_windows(source / 'engine/system/win')
+    prepare_windows()
     run('cmd.exe', '/c', r'vcpkg\bootstrap-vcpkg.bat', '-disableMetrics')
     run('cmake', '-S', '.', '-B', 'build', '-A', 'x64',
         '-DCMAKE_TOOLCHAIN_FILE=vcpkg/scripts/buildsystems/vcpkg.cmake',
@@ -70,7 +65,7 @@ def build():
     for name in ['SimpleGraphic', 'lua51', 'libcurl', 'lcurl', 'libGLESv2', 'socket']:
         if not (stage / (name + '.dll')).is_file():
             raise FileNotFoundError(name)
-    (stage / 'engine.sha256').write_text(hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
+    (stage / 'engine.sha256').write_text(engine_digest())
     notices = stage / 'notices'
     notices.mkdir(exist_ok=True)
     shutil.copy(source / 'LICENSE', notices / 'SimpleGraphic.txt')

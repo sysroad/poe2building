@@ -1,6 +1,6 @@
 """Build the portable x64 application from immutable sources in a clean staging tree."""
 from pathlib import Path
-import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
+import hashlib, json, os, runpy, shutil, subprocess, sys, tempfile, zipfile
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -76,7 +76,7 @@ def build():
     builder=root/'windows-engine/build.py'
     stamp=cache/'runtime/engine.sha256'
     if (not (cache/'runtime/SimpleGraphic.dll').is_file() or not stamp.is_file()
-            or stamp.read_text()!=hashlib.sha256(builder.read_bytes()).hexdigest()):
+            or stamp.read_text()!=runpy.run_path(str(builder))['engine_digest']()):
         run(sys.executable,builder)
     run('cargo','build','--locked','--release','--target',triple,cwd=win)
     metadata=json.loads(subprocess.check_output(['cargo','metadata','--format-version','1',

@@ -22,7 +22,7 @@ jobs:
         id: engine
         with:
           path: storage/pob-mac/win/runtime
-          key: sg-x64-${{ hashFiles('windows-engine/**') }}
+          key: sg-x64-${{ hashFiles('windows-engine/**', 'pob-mac/desktop.patch') }}
       - uses: actions/cache@v4
         if: steps.engine.outputs.cache-hit != 'true'
         with:
