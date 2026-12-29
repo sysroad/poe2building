@@ -6,7 +6,7 @@ local bridge = ffi.cast("int (*)(int, const char*, char*, int)", tonumber(arg[1]
 local home, base = arg[2], arg[3]
 arg = { [0] = arg[0] }
 local getenv = os.getenv
-local environment = { POB_GAME = "poe2", POB_USER_DIR = home, SG_BASE_PATH = base }
+local environment = { POB_GAME = "poe2", POB_USER_DIR = home, SG_BASE_PATH = base, SSL_CERT_FILE = base .. "/cacert.pem" }
 os.getenv = function(k) return environment[k] or getenv(k) end
 GetUserPath = function() return (home:match("^(.*)/[^/]+$")) end
 

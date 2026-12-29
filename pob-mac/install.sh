@@ -28,7 +28,7 @@ done
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 0.0.1" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 0.0.1" "$app/Contents/Info.plist"
 node pack-ui.mjs "$res/Guide"
-cp guide/guide.lua guide/character.lua guide/editor.lua "$res/src/i18n/"
+cp guide/guide.lua guide/character.lua guide/editor.lua guide/treecache.lua guide/treeworker.lua "$res/src/i18n/"
 if [[ ${1:-} == --test ]]; then
     cat tests/native.lua >> "$res/src/i18n/guide.lua"
     if [[ -L "$target/PoE2-Guide.sqlite" ]]; then unlink "$target/PoE2-Guide.sqlite"; fi
@@ -36,8 +36,7 @@ fi
 cp "$base/poeguide.dylib" "$app/Contents/MacOS/"
 sed -i '' 's/^dofile("entry.lua")$/dofile("entry.lua")\
 dofile("i18n\/guide.lua")/' "$res/src/mac_entry.lua"
-# Same-version rebuilds must refresh the writable runtime too.
-(cd "$res/src" && find . -type f -name '*.lua' -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1 > .runtime-revision)
+python3 stage-trees.py "$repo/PathOfBuilding-PoE2" "$res/src" --mac
 for lib in "$app"/Contents/MacOS/*.dylib; do
     codesign --force --options runtime --timestamp=none --sign - "$lib"
 done
@@ -48,3 +47,6 @@ if ! mv "$app" "$target/$name"; then
     if [[ -d "$stage/previous.app" ]]; then mv "$stage/previous.app" "$target/$name"; fi
     exit 1
 fi
+# Only the superseded build in this invocation's private staging folder remains.
+rm -rf "$stage/previous.app"
+rmdir "$stage"

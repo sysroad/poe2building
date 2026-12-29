@@ -1,6 +1,6 @@
 """Build the portable x64 application from immutable sources in a clean staging tree."""
 from pathlib import Path
-import hashlib, json, os, shutil, subprocess, tempfile, zipfile
+import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -95,7 +95,7 @@ def build():
     shutil.copy(cert,app)
     shutil.copytree(pob/'runtime/lua',app/'lua')
     src=app/'src'
-    shutil.copytree(pob/'src',src)
+    shutil.copytree(pob/'src',src,ignore=shutil.ignore_patterns('TreeData'))
     for name in ['LICENSE.md','changelog.txt','help.txt']:
         shutil.copy(pob/name,src)
     manifest=(pob/'manifest.xml').read_text(encoding='utf-8')
@@ -106,8 +106,9 @@ def build():
     shutil.copytree(i18n/'i18n',src/'i18n')
     shutil.copy(i18n/'entry.lua',src)
     shutil.copy(win/'entry-windows.lua',src)
-    for name in ['guide.lua','character.lua','editor.lua']:
+    for name in ['guide.lua','character.lua','editor.lua','treecache.lua','treeworker.lua']:
         shutil.copy(mac/'guide'/name,src/'i18n')
+    run(sys.executable,mac/'stage-trees.py',engine,src)
     run('node',mac/'pack-ui.mjs',app/'Guide')
     licenses(app/'notices')
     for name in ['PoE2Builds.exe','SimpleGraphic.dll','lua51.dll','Guide/library.html','WebView2Loader.dll',

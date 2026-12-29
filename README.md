@@ -22,6 +22,16 @@ macOS Apple Silicon과 Windows x64를 지원합니다. 창 하나에서 보관�
 4. 보관함에서는 **XML 파일 가져오기**, **PoB 코드 붙여넣기**, **새 빌드** 중 하나를 선택합니다. 외부 파일은 복사하며 이름이 같으면 번호를 붙입니다. 다른 사이트의 공유 URL은 편집기의 가져오기 탭에서 지원하는 주소를 사용합니다.
 5. 카드의 **정보 편집**에서 표시 이름, 리그, 주력 스킬, 작성자, 편집자, HTTPS 출처, 메모를 바꿉니다. 카드나 **편집기에서 열기**를 누르면 해당 XML을 엽니다. 레벨, 직업, 생명력 등은 저장한 PoB에서 읽습니다. 저장 전 다른 빌드로 교체하려면 확인을 거칩니다.
 
+## 패시브 트리
+
+이 변경은 소스에서 새로 빌드한 앱에 적용됩니다. 기존에 게시된 v0.0.1 설치 파일에는 모든 트리가 들어 있습니다.
+
+- **1.0** 트리는 앱에 포함되어 처음부터 오프라인으로 사용할 수 있습니다.
+- **0.1~0.5** 빌드를 열거나 비교·가져오기·버전 변환을 할 때 필요한 트리만 받습니다. 여러 트리가 있는 빌드는 각 버전을 준비한 뒤 엽니다. 버전별 최초 다운로드는 약 57~90 MB입니다.
+- 다운로드 원본은 앱과 동일한 [PoB 엔진의 고정 커밋](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/e149e23ace8f0af29a50b385d0703c28b3b74701/src/TreeData)입니다. 트리 파일 요청에는 사용자 빌드나 계정 토큰을 보내지 않습니다.
+- 파일 크기와 SHA-256을 확인한 뒤 아래 사용자 폴더의 `TreeCache/버전/`에 저장합니다. 이후 오프라인에서도 열 수 있습니다. 취소하거나 실패하면 현재 빌드를 유지합니다. 다시 열면 빠졌거나 손상된 파일만 받습니다.
+- macOS는 앱에 포함된 리소스를 직접 읽습니다. 이전 버전이 만든 사용자 폴더의 `src/` 복사본은 설치 표시와 원본 해시가 일치하는 파일만 한 번 정리합니다. 직접 바꾼 파일과 보관함은 유지합니다.
+
 ## 보관함과 백업
 
 macOS에서는 `~/Library/Application Support/PathOfBuilding-i18n-PoE2-KR/`, Windows에서는 `%APPDATA%/PathOfBuilding-i18n-PoE2-KR/`에 저장합니다.
@@ -57,6 +67,7 @@ bash pob-mac/package.sh
 bash pob-mac/compile-module.sh -DPOB_GUIDE_TEST
 bash pob-mac/install.sh --test
 python3 pob-mac/tests/gui.py
+python3 pob-mac/tests/gui.py --legacy
 ```
 
 PoB 엔진은 시작 시 연결 대상이 없는 패시브 노드에 경고를 출력합니다. 모든 수치의 게임 내 일치 여부는 검증하지 않았습니다.
@@ -74,7 +85,8 @@ Windows 패키지는 고정 버전의 SimpleGraphic과 PoB 0.28.0을 사용합�
 ## 소스 구성
 
 - `pob-windows/`에 WinForms와 WebView2로 구성한 창, PoB 연결 코드, 빌드 도구가 있습니다.
-- `pob-mac/retina.patch`는 macOS에서 창 크기와 렌더링 픽셀 수를 동기화합니다.
+- `pob-mac/retina.patch`는 macOS에서 창 크기와 렌더링 픽셀 수를 동기화하고 스크린샷을 사용자 폴더에 저장합니다.
+- `pob-mac/stage-trees.py`는 두 플랫폼에 동일한 1.0 트리와 구버전 파일 검증 목록을 만듭니다. `pob-mac/guide/treecache.lua`와 `treeworker.lua`가 버전 확인, 백그라운드 다운로드와 검증을 담당합니다.
 
 - `pob-mac/guide/`에 창과 탭, 보관함, 편집기 테마, 캐릭터 가져오기, DB 로더가 있습니다.
 - `pob-mac/pages/`에 로컬 가이드 화면과 보관함용 초상화가 있습니다. `node pob-mac/pack-ui.mjs`로 앱용 리소스를 준비합니다.

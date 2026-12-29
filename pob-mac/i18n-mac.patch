@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index e67808e..d9105c5 100644
+index e67808e..8002d84 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -68,8 +68,10 @@ set(POB_MAC_VERSION "dev" CACHE STRING "")
@@ -15,6 +15,17 @@ index e67808e..d9105c5 100644
      list(GET _cacert_dl_status 0 _cacert_dl_code)
      if (NOT _cacert_dl_code EQUAL 0)
          message(FATAL_ERROR "Failed to download cacert.pem: ${_cacert_dl_status}")
+@@ -78,9 +80,8 @@ endif()
+ install(FILES "${POB_CACERT}" DESTINATION "${POB_RES_DEST}")
+ 
+ if (EXISTS "${POB_LUA_TREE}/src/Launch.lua")
+-    install(DIRECTORY "${POB_LUA_TREE}/src" DESTINATION "${POB_RES_DEST}" PATTERN ".git*" EXCLUDE PATTERN "Update" EXCLUDE)
++    install(DIRECTORY "${POB_LUA_TREE}/src" DESTINATION "${POB_RES_DEST}" PATTERN ".git*" EXCLUDE PATTERN "Update" EXCLUDE PATTERN "TreeData" EXCLUDE)
+     install(DIRECTORY "${POB_LUA_TREE}/runtime/lua" DESTINATION "${POB_RES_DEST}")
+-    install(DIRECTORY "${POB_LUA_TREE}/runtime/lua" DESTINATION "${POB_RES_DEST}/src")
+     install(DIRECTORY "${POB_LUA_TREE}/runtime/SimpleGraphic" DESTINATION "${POB_RES_DEST}" PATTERN "*.cfg" EXCLUDE)
+     install(FILES "${POB_LUA_TREE}/changelog.txt" "${POB_LUA_TREE}/help.txt" "${POB_LUA_TREE}/LICENSE.md" DESTINATION "${POB_RES_DEST}/src")
+     pob_platform_install_lua_extras()
 diff --git a/i18n/i18n.lua b/i18n/i18n.lua
 index beb91a5..c3ccc12 100644
 --- a/i18n/i18n.lua
@@ -133,26 +144,131 @@ index 2bd92f0..833541a 100644
      ctx.log(string.format("Loaded %d entries for %s (%s)", dictLoadedCount, ctx.GAME, ctx.prefs.locale))
      startPassiveTreeWarmup()
 diff --git a/macos/launcher.cpp b/macos/launcher.cpp
-index ab452f4..6fc2349 100644
+index ab452f4..ed36813 100644
 --- a/macos/launcher.cpp
 +++ b/macos/launcher.cpp
-@@ -120,7 +120,11 @@ static std::optional<fs::path> RelocateRuntime(const fs::path& bundleSrc)
+@@ -9,13 +9,10 @@
+ //      The launcher takes no arguments — it auto-discovers the script and
+ //      data paths from its own location.
+ //
+-//      On launch, the bundle's Contents/Resources/src tree is relocated
+-//      into ~/Library/Application Support/PathOfBuilding-i18n/src so that
+-//      (a) PoB's in-app updater has a user-writable destination for its
+-//      downloads, and (b) runtime writes never invalidate the bundle's
+-//      code signature. See RelocateRuntime() below.
++//      Run the signed resources in place. Only settings, builds, and
++//      optional downloads live in Application Support.
+ //
+-//      In bundle mode the entry script is <AppSupport>/src/mac_entry.lua
++//      In bundle mode the entry script is Contents/Resources/src/mac_entry.lua
+ //      (a thin bootstrap that installs the in-app updater's manifest
+ //      filter, then hands off to src/entry.lua → Launch.lua). If
+ //      mac_entry.lua isn't present, we fall back to src/Launch.lua
+@@ -42,7 +39,7 @@
+ #include <cstring>
+ #include <filesystem>
+ #include <fstream>
+-#include <optional>
++#include <CommonCrypto/CommonDigest.h>
+ #include <string>
+ #include <system_error>
  
-     const fs::path appSrc     = root / "src";
-     const fs::path markerPath = root / ".bundle_version";
+@@ -81,139 +78,62 @@ static fs::path GetAppSupportDir()
+     return fs::path(home) / "Library/Application Support" / POB_APP_SUPPORT_DIR;
+ }
+ 
+-// Relocate the bundle's Contents/Resources/src tree into App Support so
+-// that all mutable runtime state (PoB's in-app updater writes, SG's
+-// SimpleGraphic.cfg, Dear ImGui's imgui.ini) lives in a user-writable
+-// location that will not invalidate the signed bundle's sealed manifest.
+-//
+-// Strategy:
+-//   1. If the marker file matches POB_BUNDLE_VERSION_STRING, the extracted
+-//      tree is up-to-date for this DMG — leave it alone. Preserves in-app
+-//      updater state across launches.
+-//   2. Otherwise remove App Support/src and re-populate from bundleSrc.
+-//      This handles first launch (marker missing) and DMG bumps (marker
+-//      stale). In-app updater changes from a previous DMG are intentionally
+-//      discarded — a new DMG is a "reset to this baseline" operation.
+-//   3. Always overwrite mac_entry.lua from the bundle afterwards. It's our
+-//      wrapper bootstrap, never touched by PoB's updater, and we want dev
+-//      iteration on this file to take effect without requiring a
+-//      POB_BUNDLE_VERSION bump or manual marker deletion.
+-//
+-// Returns the App Support root on success, nullopt on failure. On failure
+-// callers should bail — running out of the bundle would invalidate its
+-// signature and fail on /Applications (not user-writable).
+-static std::optional<fs::path> RelocateRuntime(const fs::path& bundleSrc)
++// Older desktop builds mirrored src in Application Support. Retire only
++// byte-identical packaged files. Never walk a user's directory or follow links.
++static bool MatchesAsset(const fs::path& file, const std::string& expected)
+ {
+-    std::error_code ec;
+-
+-    fs::path root = GetAppSupportDir();
+-    if (root.empty()) {
+-        std::fprintf(stderr, "RelocateRuntime: cannot determine home directory\n");
+-        return std::nullopt;
+-    }
+-    fs::create_directories(root, ec);
+-    if (ec) {
+-        std::fprintf(stderr, "RelocateRuntime: mkdir %s failed: %s\n",
+-            root.c_str(), ec.message().c_str());
+-        return std::nullopt;
+-    }
+-
+-    const fs::path appSrc     = root / "src";
+-    const fs::path markerPath = root / ".bundle_version";
 -    const std::string wanted  = POB_BUNDLE_VERSION_STRING;
-+    // Development builds can have the same version but different Lua files.
-+    std::string wanted = POB_BUNDLE_VERSION_STRING "-" POB_MAC_VERSION_STRING;
-+    std::ifstream revision(bundleSrc / ".runtime-revision");
-+    std::string hash;
-+    if (revision >> hash) wanted += "-" + hash;
- 
-     // Read the current marker (if any), trimming trailing whitespace so
-     // comparison is stable regardless of how the file was written.
-@@ -170,49 +174,6 @@ static std::optional<fs::path> RelocateRuntime(const fs::path& bundleSrc)
-         f << wanted << '\n';
-     }
- 
+-
+-    // Read the current marker (if any), trimming trailing whitespace so
+-    // comparison is stable regardless of how the file was written.
+-    std::string current;
+-    {
+-        std::ifstream f(markerPath);
+-        if (f) std::getline(f, current);
+-        while (!current.empty()
+-               && std::isspace(static_cast<unsigned char>(current.back()))) {
+-            current.pop_back();
+-        }
+-    }
+-
+-    const bool needRefresh = !fs::exists(appSrc) || current != wanted;
+-
+-    if (needRefresh) {
+-        if (!current.empty()) {
+-            std::fprintf(stderr,
+-                "RelocateRuntime: bundle version changed (marker=%s, bundle=%s), refreshing %s\n",
+-                current.c_str(), wanted.c_str(), appSrc.c_str());
+-        }
+-
+-        fs::remove_all(appSrc, ec);
+-        if (ec) {
+-            std::fprintf(stderr, "RelocateRuntime: remove_all %s failed: %s\n",
+-                appSrc.c_str(), ec.message().c_str());
+-            return std::nullopt;
+-        }
+-
+-        // fs::copy with copy_options::recursive creates `appSrc` as an
+-        // empty directory and then recursively copies `bundleSrc`'s
+-        // entries into it. `appSrc`'s parent (`root`) already exists from
+-        // create_directories above.
+-        fs::copy(bundleSrc, appSrc, fs::copy_options::recursive, ec);
+-        if (ec) {
+-            std::fprintf(stderr, "RelocateRuntime: copy %s -> %s failed: %s\n",
+-                bundleSrc.c_str(), appSrc.c_str(), ec.message().c_str());
+-            return std::nullopt;
+-        }
+-
+-        std::ofstream f(markerPath);
+-        if (!f) {
+-            std::fprintf(stderr, "RelocateRuntime: write marker %s failed\n",
+-                markerPath.c_str());
+-            return std::nullopt;
+-        }
+-        f << wanted << '\n';
+-    }
+-
 -    // Always refresh mac_entry.lua from the bundle. It's our file, the
 -    // updater never touches it, and keeping it always-fresh lets dev
 -    // iteration take effect without a POB_BUNDLE_VERSION bump.
@@ -169,7 +285,21 @@ index ab452f4..6fc2349 100644
 -                ec.message().c_str());
 -        }
 -    }
--
++    std::ifstream input(file, std::ios::binary);
++    CC_SHA256_CTX ctx;
++    CC_SHA256_Init(&ctx);
++    char buf[65536];
++    while (input.read(buf, sizeof buf) || input.gcount())
++        CC_SHA256_Update(&ctx, buf, static_cast<CC_LONG>(input.gcount()));
++    if (!input.eof() || input.bad()) return false;
++    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
++    CC_SHA256_Final(digest, &ctx);
++    char hex[2 * CC_SHA256_DIGEST_LENGTH + 1];
++    for (size_t i = 0; i < sizeof digest; ++i)
++        std::snprintf(hex + 2 * i, 3, "%02x", digest[i]);
++    return expected == hex;
++}
+ 
 -    // Always refresh entry.lua (shared cross-platform i18n bootstrap) from the bundle.
 -    const fs::path crossEntrySrc = bundleSrc / "entry.lua";
 -    const fs::path crossEntryDst = appSrc   / "entry.lua";
@@ -180,7 +310,36 @@ index ab452f4..6fc2349 100644
 -        if (ec) {
 -            std::fprintf(stderr, "RelocateRuntime: refresh entry.lua failed: %s\n",
 -                ec.message().c_str());
--        }
++static void RetireRuntimeCopy(const fs::path& root, const fs::path& resources)
++{
++    std::error_code ec;
++    const auto marker = root / ".bundle_version";
++    const auto src = root / "src";
++    if (!fs::is_regular_file(fs::symlink_status(marker, ec)) ||
++        !fs::is_directory(fs::symlink_status(src, ec)) || fs::is_symlink(root, ec)) return;
++    std::string version;
++    std::ifstream(marker) >> version;
++    const std::string prefix = "0.28.0-0.0.1-";
++    const bool stamped = version.compare(0, prefix.size(), prefix) == 0 &&
++        version.size() == prefix.size() + 64 &&
++        version.find_first_not_of("0123456789abcdef", prefix.size()) == std::string::npos;
++    if (!stamped && version != "0.28.0-0.0.1" && version != "0.28.0-0.28.0-kr1" &&
++        version != "0.28.0-0.28.0.1") return;
++
++    std::ifstream list(resources / "legacy-assets.txt");
++    std::string line;
++    while (std::getline(list, line)) {
++        if (line.size() < 66 || line[64] != ' ') continue;
++        const fs::path relative = line.substr(65);
++        fs::path dir = src;
++        bool safe = !relative.is_absolute();
++        for (const auto& part : relative.parent_path()) {
++            dir /= part;
++            if (part == ".." || !fs::is_directory(fs::symlink_status(dir, ec))) {
++                safe = false;
++                break;
++            }
+         }
 -    }
 -
 -    // Always refresh i18n/ directory from the bundle so local changes take effect
@@ -193,9 +352,69 @@ index ab452f4..6fc2349 100644
 -        if (ec) {
 -            std::fprintf(stderr, "RelocateRuntime: refresh i18n/ failed: %s\n",
 -                ec.message().c_str());
--        }
--    }
++        const auto file = src / relative;
++        if (safe && fs::is_regular_file(fs::symlink_status(file, ec)) &&
++            MatchesAsset(file, line.substr(0, 64))) {
++            fs::remove(file, ec);
+         }
+     }
 -
-     return root;
+-    return root;
++    if (list.eof()) fs::remove(marker, ec);
  }
  
+ int main(int argc, char** argv)
+@@ -300,20 +220,18 @@ int main(int argc, char** argv)
+     char luaCPath[PATH_MAX * 4];
+ 
+     if (bundleMode) {
+-        // Relocate src/ into ~/Library/Application Support/PathOfBuilding-i18n
+-        // so the in-app updater, SimpleGraphic.cfg, and imgui.ini all have
+-        // a user-writable destination that won't tamper with the signed
+-        // bundle.
+-        const auto appSupport = RelocateRuntime(bundleSrcPath);
+-        if (!appSupport) {
+-            std::fprintf(stderr,
+-                "fatal: could not relocate runtime tree to Application Support\n");
++        const auto appSupport = GetAppSupportDir();
++        std::error_code ec;
++        fs::create_directories(appSupport, ec);
++        if (appSupport.empty() || ec) {
++            std::fprintf(stderr, "Cannot create Application Support directory\n");
+             return 1;
+         }
++        RetireRuntimeCopy(appSupport, bundleResourcesPath);
+ 
+         // Publish the App Support root to SimpleGraphic so it can redirect
+         // its own cfg files and imgui.ini away from basePath.
+-        setenv("POB_MAC_USER_DIR", appSupport->c_str(), 1);
++        setenv("POB_MAC_USER_DIR", appSupport.c_str(), 1);
+ 
+         // Point OpenSSL (libcurl's TLS backend) at the bundled Mozilla CA
+         // list. libcurl's OpenSSL backend calls SSL_CTX_set_default_verify_paths
+@@ -322,7 +240,7 @@ int main(int argc, char** argv)
+         std::snprintf(caPath, sizeof(caPath), "%s/cacert.pem", bundleResourcesAbs);
+         setenv("SSL_CERT_FILE", caPath, 1);
+ 
+-        const fs::path appSrcPath = *appSupport / "src";
++        const auto& appSrcPath = bundleSrcPath;
+ 
+         // Prefer mac_entry.lua (macOS updater patches + entry.lua handoff);
+         // fall back to entry.lua, then Launch.lua if somehow absent.
+@@ -335,15 +253,11 @@ int main(int argc, char** argv)
+         strncpy(scriptAbs, scriptPath.c_str(), sizeof(scriptAbs));
+         scriptAbs[sizeof(scriptAbs) - 1] = '\0';
+ 
+-        // SG_BASE_PATH keeps pointing at the bundle's Contents/Resources for
+-        // fonts and bundled Lua-module fallbacks. Lua modules updated by PoB's
+-        // in-app updater live under App Support src/lua and are searched first.
+         strncpy(sgBasePath, bundleResourcesAbs, sizeof(sgBasePath));
+         sgBasePath[sizeof(sgBasePath) - 1] = '\0';
+ 
+         std::snprintf(luaPath, sizeof(luaPath),
+-            "%s/src/lua/?.lua;%s/src/lua/?/init.lua;%s/lua/?.lua;%s/lua/?/init.lua;;",
+-            appSupport->c_str(), appSupport->c_str(), bundleResourcesAbs, bundleResourcesAbs);
++            "%s/lua/?.lua;%s/lua/?/init.lua;;", bundleResourcesAbs, bundleResourcesAbs);
+     } else {
+         // Dev: argv[1] is the Lua script path, derive everything from it.
+         if (argc < 2) {

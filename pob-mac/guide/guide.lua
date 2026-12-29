@@ -122,9 +122,10 @@ function launch:OnFrame(...)
 	elseif action == "build" or action == "new" then
 		if path and main.mode == "BUILD" and current.dbFileName == path then return end
 		local function open()
-			requestedTitle = title
-			main:SetMode("BUILD", path or false, title or "Unnamed build", not path and draft or nil)
-			nextView, previousView = "TREE", nil
+			main:OpenBuild(path or false, title or "Unnamed build", not path and draft or nil, nil, nil, function()
+				requestedTitle = title
+				nextView, previousView = "TREE", nil
+			end)
 		end
 		if main.mode == "BUILD" and current.unsaved then
 			main:OpenConfirmPopup("다른 빌드 열기", "저장하지 않은 변경 사항이 사라집니다.\n기존 빌드를 유지하려면 취소 후 먼저 저장하세요.", "계속", open)

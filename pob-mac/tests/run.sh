@@ -14,6 +14,12 @@ export LUA_PATH="$root/lua/?.lua;$root/lua/?/init.lua;;" LUA_CPATH="$app/Content
     "$jit" "$scripts/session.lua" </dev/null
     "$jit" "$scripts/loopback.lua"
     "$jit" "$scripts/roundtrip.lua" </dev/null
+    test "$(ls -A TreeData)" = 1_0
+    export POB_TEST_TREES="$base/PathOfBuilding-i18n/PathOfBuilding-PoE2/src/TreeData"
+    mkdir -p "$testdir/TreeCache"
+    cp -R "$POB_TEST_TREES/0_1" "$POB_TEST_TREES/0_5" "$testdir/TreeCache/"
+    mv "$testdir/TreeCache/0_1/tree.lua" "$testdir/omitted.lua"
+    "$jit" "$scripts/treecache.lua" </dev/null
 )
 if strings "$app/Contents/MacOS/poeguide.dylib" | grep 'WK TEST'; then echo 'Test binary in production' >&2;exit 1; fi
 test ! -e "$root/Guide/starters.json"

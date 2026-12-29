@@ -1,3 +1,18 @@
+diff --git a/engine/render/r_main.cpp b/engine/render/r_main.cpp
+index 49eafcd..13979a1 100644
+--- a/engine/render/r_main.cpp
++++ b/engine/render/r_main.cpp
+@@ -1777,6 +1777,10 @@ void r_renderer_c::DoScreenshot(image_c* i, int type, const char* ext)
+ 	time(&curTime);
+ 	auto ssPath = std::filesystem::u8path(fmt::format(CFG_DATAPATH "Screenshots/{:%m%d%y_%H%M%S}.{}",
+ 		*std::localtime(&curTime), ext));
++#ifdef __APPLE__
++	if (const char* home = std::getenv("POB_MAC_USER_DIR"))
++		ssPath = std::filesystem::u8path(home) / "Screenshots" / ssPath.filename();
++#endif
+ 
+ 	// Make folder if it doesn't exist
+ 	std::error_code ec;
 diff --git a/engine/system/win/sys_main.cpp b/engine/system/win/sys_main.cpp
 index c24b135..2447f89 100644
 --- a/engine/system/win/sys_main.cpp

@@ -228,6 +228,64 @@ index ba8451c..1d78666 100644
  		end
  	end
  	if enabled then
+diff --git a/src/Classes/CompareTab.lua b/src/Classes/CompareTab.lua
+index fbb80b6..00f07ce 100644
+--- a/src/Classes/CompareTab.lua
++++ b/src/Classes/CompareTab.lua
+@@ -1309,7 +1309,18 @@ function CompareTabClass:CopyCompareConfig()
+ end
+ 
+ -- Import a comparison build from XML text
+-function CompareTabClass:ImportBuild(xmlText, label)
++function CompareTabClass:ImportBuild(xmlText, label, onReady)
++	return main.treeCache:withBuild(xmlText, function()
++		if not self:ImportPreparedBuild(xmlText, label) then
++			main:OpenMessagePopup("빌드 비교", "빌드를 불러올 수 없습니다.")
++			return false
++		end
++		if onReady then onReady() end
++		return true
++	end)
++end
++
++function CompareTabClass:ImportPreparedBuild(xmlText, label)
+ 	local entry = new("CompareEntry"):CompareEntry(xmlText, label)
+ 	if entry and entry.calcsTab and entry.calcsTab.mainOutput then
+ 		t_insert(self.compareEntries, entry)
+@@ -1570,8 +1581,8 @@ function CompareTabClass:OpenImportPopup()
+ 					if isSuccess then
+ 						local xmlText = Inflate(common.base64.decode(codeData:gsub("-","+"):gsub("_","/")))
+ 						if xmlText then
+-							self:ImportBuild(xmlText, customName or ("Imported from " .. site.label))
+ 							main:ClosePopup()
++							self:ImportBuild(xmlText, customName or ("Imported from " .. site.label))
+ 						else
+ 							stateText = colorCodes.NEGATIVE .. "Failed to decode build data"
+ 						end
+@@ -1586,8 +1597,8 @@ function CompareTabClass:OpenImportPopup()
+ 		-- Try as a build code
+ 		local xmlText = Inflate(common.base64.decode(buf:gsub("-","+"):gsub("_","/")))
+ 		if xmlText then
+-			self:ImportBuild(xmlText, customName or "Imported build")
+ 			main:ClosePopup()
++			self:ImportBuild(xmlText, customName or "Imported build")
+ 		else
+ 			stateText = colorCodes.NEGATIVE .. "Invalid build code"
+ 		end
+@@ -1650,11 +1661,8 @@ function CompareTabClass:OpenImportFolderPopup()
+ 			main:OpenMessagePopup("Import Error", "Build file is empty or unreadable.")
+ 			return
+ 		end
+-		if self:ImportBuild(xmlText, build.buildName) then
+-			main:ClosePopup()
+-		else
+-			main:OpenMessagePopup("Import Error", "Failed to import build for comparison.")
+-		end
++		main:ClosePopup()
++		self:ImportBuild(xmlText, build.buildName)
+ 	end
+ 
+ 	-- Search box and sort dropdown sit above the build list.
 diff --git a/src/Classes/ConfigTab.lua b/src/Classes/ConfigTab.lua
 index e6513c9..1e4b82e 100644
 --- a/src/Classes/ConfigTab.lua
@@ -368,7 +426,7 @@ index f449412..1928ee4 100644
  	local textY = y + 2
  	local textHeight = self.lineHeight or (height - 4)
 diff --git a/src/Classes/ImportTab.lua b/src/Classes/ImportTab.lua
-index 3546ab3..b4ebc37 100644
+index 3546ab3..615b4dc 100644
 --- a/src/Classes/ImportTab.lua
 +++ b/src/Classes/ImportTab.lua
 @@ -26,78 +26,77 @@ function ImportTabClass:ImportTab(build)
@@ -540,7 +598,41 @@ index 3546ab3..b4ebc37 100644
  
  	local importCodeHandle = function (buf)
  		self.importCodeSite = nil
-@@ -359,15 +358,15 @@ function ImportTabClass:ImportTab(build)
+@@ -277,25 +276,20 @@ function ImportTabClass:ImportTab(build)
+ 			return
+ 		end
+ 
+-		if self.controls.importCodeMode.selIndex == 1 then
++		local mode, text = self.controls.importCodeMode.selIndex, self.importCodeXML
++		local link = self.importCodeSite and self.controls.importCodeIn.buf or nil
++		if mode == 1 then
+ 			main:OpenConfirmPopup("Build Import", colorCodes.WARNING.."Warning:^7 Importing to the current build will erase ALL existing data for this build.", "Import", function()
+-				self.build:Shutdown()
+-				self.build:Init(self.build.dbFileName, self.build.buildName, self.importCodeXML, false, self.importCodeSite and self.controls.importCodeIn.buf or nil)
+-				self.build.viewMode = "TREE"
++				main:SetMode("BUILD", self.build.dbFileName, self.build.buildName, text, false, link)
+ 			end)
+-		elseif self.controls.importCodeMode.selIndex == 3 then
+-			-- Import as comparison build
++		elseif mode == 3 then
+ 			if self.build.compareTab then
+-				if self.build.compareTab:ImportBuild(self.importCodeXML, "Imported comparison") then
++				self.build.compareTab:ImportBuild(text, "Imported comparison", function()
+ 					self.build.viewMode = "COMPARE"
+-				else
+-					main:OpenMessagePopup("Import Error", "Failed to import build for comparison.")
+-				end
++				end)
+ 			end
+ 		else
+-			self.build:Shutdown()
+-			self.build:Init(false, "Imported build", self.importCodeXML, false, self.importCodeSite and self.controls.importCodeIn.buf or nil)
+-			self.build.viewMode = "TREE"
++			main:SetMode("BUILD", false, "Imported build", text, false, link)
+ 		end
+ 	end
+ 
+@@ -359,15 +353,15 @@ function ImportTabClass:ImportTab(build)
  		local spec = self.build.treeTab and self.build.treeTab.specList[self.exportSpecIndex]
  		self.controls.poe2ExportPath:SetText(BuildExportPoE2.BuildPath(buildName, spec and spec.treeVersion, self.controls.poe2ExportPath.buf))
  	end
@@ -561,7 +653,7 @@ index 3546ab3..b4ebc37 100644
  	self.controls.buildPlannerAuthorName:SetPlaceholder("Author")
  	self.controls.buildPlannerTreeLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.buildPlannerBuildName, "BOTTOMLEFT" }, { 0, 8, 0, 16 }, "^7Tree")
  	self.controls.buildPlannerSkillLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.buildPlannerBuildName, "BOTTOMLEFT" }, { 188, 8, 0, 16 }, "^7Skill")
-@@ -382,25 +381,25 @@ function ImportTabClass:ImportTab(build)
+@@ -382,25 +376,25 @@ function ImportTabClass:ImportTab(build)
  	self.controls.buildPlannerItemSet = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.buildPlannerSkillSet, "RIGHT" }, { 8, 0, 180, 20 }, {}, function(index, value)
  		self.exportItemSetId = value.key
  	end, "^7Which item set to export")
@@ -591,7 +683,7 @@ index 3546ab3..b4ebc37 100644
  		local path = self.controls.poe2ExportPath.buf
  		local directory = path:match("^(.*[/\\])") or "."
  		local err = OpenURL(directory)
-@@ -409,8 +408,8 @@ function ImportTabClass:ImportTab(build)
+@@ -409,8 +403,8 @@ function ImportTabClass:ImportTab(build)
  		end
  	end)
  	self.controls.poe2ExportOpenFolder.tooltipText = "^7Open the build planner save folder."
@@ -602,7 +694,7 @@ index 3546ab3..b4ebc37 100644
  		local path = self.controls.poe2ExportPath.buf
  		local function doWrite()
  			local ok, err = BuildExportPoE2.WriteFile(self.build, path, self:GetBuildPlannerMetadata(), {
-@@ -438,7 +437,7 @@ function ImportTabClass:ImportTab(build)
+@@ -438,7 +432,7 @@ function ImportTabClass:ImportTab(build)
  		return self.controls.poe2ExportPath.buf and self.controls.poe2ExportPath.buf ~= ""
  	end
  	self.controls.poe2ExportSave.tooltipText = "^7Writes a single file containing the three sets picked above."
@@ -611,7 +703,7 @@ index 3546ab3..b4ebc37 100644
  		local path = self.controls.poe2ExportPath.buf
  		local loadouts = BuildExportPoE2.GetLoadouts(self.build)
  		local function doWrite()
-@@ -477,19 +476,19 @@ function ImportTabClass:ImportTab(build)
+@@ -477,19 +471,19 @@ function ImportTabClass:ImportTab(build)
  	end
  	self.controls.poe2ExportSaveAll.tooltipText = "^7Exports one file per loadout. The loadout name is appended to each filename."
  
@@ -634,7 +726,7 @@ index 3546ab3..b4ebc37 100644
  		self:ImportBuildPlannerSkills(self.controls.poe2ImportFile:GetSelValue().path)
  	end)
  	self.controls.poe2ImportSkills.enabled = self.controls.poe2ImportGo.enabled
-@@ -614,27 +613,18 @@ function ImportTabClass:RefreshBuildPlannerSets()
+@@ -614,27 +608,18 @@ function ImportTabClass:RefreshBuildPlannerSets()
  	self.controls.buildPlannerItemSet:SetSel(1)
  end
  function ImportTabClass:RefreshAuthStatus()
@@ -674,7 +766,7 @@ index 3546ab3..b4ebc37 100644
  end
  
  function ImportTabClass:Load(xml, fileName)
-@@ -676,19 +666,36 @@ function ImportTabClass:Save(xml)
+@@ -676,19 +661,36 @@ function ImportTabClass:Save(xml)
  end
  
  function ImportTabClass:Draw(viewPort, inputEvents)
@@ -712,7 +804,7 @@ index 3546ab3..b4ebc37 100644
  	function FindMatchingStandardLeague(league)
  		-- Find a Standard league name for a given league name
  		-- Reference https://api.pathofexile.com/league?realm=pc
-@@ -707,30 +714,28 @@ function ImportTabClass:DownloadCharacterList()
+@@ -707,30 +709,28 @@ function ImportTabClass:DownloadCharacterList()
  	end
  
  	self.charImportMode = "DOWNLOADCHARLIST"
@@ -751,7 +843,7 @@ index 3546ab3..b4ebc37 100644
  			self.charImportMode = "GETACCOUNTNAME"
  			return
  		elseif errMsg then
-@@ -739,20 +744,27 @@ function ImportTabClass:DownloadCharacterList()
+@@ -739,20 +739,27 @@ function ImportTabClass:DownloadCharacterList()
  			return
  		end
  		local charList, _pos, errDecode = dkjson.decode(body)
@@ -783,7 +875,7 @@ index 3546ab3..b4ebc37 100644
  		self.charImportMode = "SELECTCHAR"
  		self.lastRealm = realm.id
  		main.lastRealm = realm.id
-@@ -767,7 +779,7 @@ function ImportTabClass:DownloadCharacterList()
+@@ -767,7 +774,7 @@ function ImportTabClass:DownloadCharacterList()
  			end
  		end
  		table.sort(leagueList)
@@ -792,7 +884,7 @@ index 3546ab3..b4ebc37 100644
  		wipeTable(self.controls.charSelectLeague.list)
  		for _, league in ipairs(leagueList) do
  			t_insert(self.controls.charSelectLeague.list, {
-@@ -850,22 +862,20 @@ end
+@@ -850,22 +857,20 @@ end
  
  function ImportTabClass:DownloadCharacter(callback)
  	self.charImportMode = "IMPORTING"
@@ -820,7 +912,7 @@ index 3546ab3..b4ebc37 100644
  				self.charImportMode = "GETACCOUNTNAME"
  				return
  			else
-@@ -878,7 +888,7 @@ function ImportTabClass:DownloadCharacter(callback)
+@@ -878,7 +883,7 @@ function ImportTabClass:DownloadCharacter(callback)
  		end
  		self.lastCharacterHash = common.sha1(charData.name)
  		if not self.lastLeague then
@@ -829,7 +921,7 @@ index 3546ab3..b4ebc37 100644
  		end
  		--local out = io.open("get-passive-skills.json", "w")
  		--out:write(json)
-@@ -888,11 +898,18 @@ function ImportTabClass:DownloadCharacter(callback)
+@@ -888,11 +893,18 @@ function ImportTabClass:DownloadCharacter(callback)
  		--writeLuaTable(out, charPassiveData, 1)
  		--out:close()
  
@@ -850,7 +942,7 @@ index 3546ab3..b4ebc37 100644
  		charSelect.list[charSelect.selIndex].char = fullCharData
  		callback(fullCharData)
  	end)
-@@ -937,8 +954,9 @@ function ImportTabClass:ImportQuestRewardConfig(questStats)
+@@ -937,8 +949,9 @@ function ImportTabClass:ImportQuestRewardConfig(questStats)
  end
  
  function ImportTabClass:ImportPassiveTreeAndJewels(charData)
@@ -861,7 +953,7 @@ index 3546ab3..b4ebc37 100644
  	self.build.spec.jewel_data = copyTable(charPassiveData.jewel_data)
  	--ConPrintTable(charPassiveData)
  	if self.controls.charImportTreeClearJewels.state then
-@@ -1119,6 +1137,7 @@ local function applySocketGroupReimportState(socketGroup, state)
+@@ -1119,6 +1132,7 @@ local function applySocketGroupReimportState(socketGroup, state)
  end
  
  function ImportTabClass:ImportItemsAndSkills(charData)
@@ -869,7 +961,7 @@ index 3546ab3..b4ebc37 100644
  	local charItemData = charData.equipment
  	if self.controls.charImportItemsClearItems.state then
  		for _, slot in pairs(self.build.itemsTab.slots) do
-@@ -1155,7 +1174,7 @@ function ImportTabClass:ImportItemsAndSkills(charData)
+@@ -1155,7 +1169,7 @@ function ImportTabClass:ImportItemsAndSkills(charData)
  		self.build.skillsTab.controls.groupList.selValue = nil
  		self.build.skillsTab:SetDisplayGroup()
  	end
@@ -987,10 +1079,49 @@ index fdbd80c..9a2a438 100644
  			DrawString(colOffset + textX, lineY + textOffsetY, "LEFT", textHeight, colFont, text)
  		end
 diff --git a/src/Classes/PassiveTree.lua b/src/Classes/PassiveTree.lua
-index f4a89ca..d3614b5 100644
+index f4a89ca..07d8ef5 100644
 --- a/src/Classes/PassiveTree.lua
 +++ b/src/Classes/PassiveTree.lua
-@@ -208,6 +208,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+@@ -63,36 +63,9 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+ 
+ 	self.legion = LoadModule("Data/TimelessJewelData/LegionPassives")
+ 
+-	MakeDir("TreeData")
+-
+ 	ConPrintf("Loading passive tree data for version '%s'...", treeVersions[treeVersion].display)
+-	local treeText
+-	local treeFile = io.open("TreeData/"..treeVersion.."/tree.lua", "r")
+-	if treeFile then
+-		treeText = treeFile:read("*a")
+-		treeFile:close()
+-	else
+-		local page
+-		local pageFile = io.open("TreeData/"..treeVersion.."/data.json", "r")
+-		if pageFile then
+-			ConPrintf("Converting passive tree data json")
+-			page = pageFile:read("*a")
+-			pageFile:close()
+-		elseif main.allowTreeDownload then  -- Enable downloading with Ctrl+Shift+F5 (currently disabled)
+-			ConPrintf("Downloading passive tree data...")
+-			page = getFile("https://www.pathofexile.com/passive-skill-tree")
+-		end
+-		local treeData = page:match("var passiveSkillTreeData = (%b{})")
+-		if treeData then
+-			treeText = "local tree=" .. jsonToLua(page:match("var passiveSkillTreeData = (%b{})"))
+-			treeText = treeText .. "return tree"
+-		else
+-			treeText = "return " .. jsonToLua(page)
+-		end
+-		treeFile = io.open("TreeData/"..treeVersion.."/tree.lua", "w")
+-		treeFile:write(treeText)
+-		treeFile:close()
+-	end
++	local dir, treeText = main.treeCache:readTree(treeVersion)
++	self.assetDir = dir
+ 	for k, v in pairs(assert(loadstring(treeText))()) do
+ 		self[k] = v
+ 	end
+@@ -208,6 +181,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
  	self.masteryEffects = { }
  	local nodeMap = { }
  	for _, n in pairs(self.nodes) do
@@ -998,7 +1129,7 @@ index f4a89ca..d3614b5 100644
  		---@class Node
  		local node = n
  		node.id = node.skill
-@@ -305,6 +306,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+@@ -305,6 +279,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
  	-- Pregenerate the polygons for the node connector lines
  	self.connectors = { }
  	for _, node in pairs(self.nodes) do
@@ -1006,7 +1137,7 @@ index f4a89ca..d3614b5 100644
  		for _, connection in pairs(node.connections or {}) do
  			local otherId = connection.id
  			local other = nodeMap[otherId]
-@@ -369,6 +371,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+@@ -369,6 +344,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
  
  	-- Precalculate the lists of nodes that are within each radius of each socket
  	for nodeId, socket in pairs(self.sockets) do
@@ -1014,7 +1145,7 @@ index f4a89ca..d3614b5 100644
  		if socket.name == "Charm Socket" then
  			socket.charmSocket = true
  		elseif not socket.containJewelSocket and not socket.noRadius then
-@@ -399,6 +402,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+@@ -399,6 +375,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
  	end
  
  	for name, keystone in pairs(self.keystoneMap) do
@@ -1022,7 +1153,7 @@ index f4a89ca..d3614b5 100644
  		if not keystone.nodesInRadius then
  			keystone.nodesInRadius = { }
  			for radiusIndex, _ in ipairs(data.jewelRadius) do
-@@ -438,6 +442,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+@@ -438,6 +415,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
  	
  	-- Build ModList for legion jewels
  	for _, node in pairs(self.legion.nodes) do
@@ -1030,9 +1161,20 @@ index f4a89ca..d3614b5 100644
  		-- Determine node type
  		if node.m then
  			node.type = "Mastery"
-@@ -640,6 +645,7 @@ function PassiveTreeClass:LoadImage(imgName, data, ...)
+@@ -631,15 +609,16 @@ end
+ 
+ -- Checks if a given image is present and downloads it from the given URL if it isn't there
+ function PassiveTreeClass:LoadImage(imgName, data, ...)
+-	local imgFile = io.open("TreeData/"..self.treeVersion.."/"..imgName, "r")
++	local imgFile = io.open(self.assetDir..imgName, "r")
+ 	if imgFile then
+ 		imgFile:close()
+ 	else
+ 		ConPrintf("Image '%s' not found...", imgName)
+ 	end
  	data.handle = NewImageHandle()
- 	data.handle:Load("TreeData/"..self.treeVersion.."/"..imgName, ...)
+-	data.handle:Load("TreeData/"..self.treeVersion.."/"..imgName, ...)
++	data.handle:Load(self.assetDir..imgName, ...)
  	data.width, data.height = data.handle:ImageSize()
 +	if launch.bootStep then launch.bootStep() end
  end
@@ -1850,7 +1992,7 @@ index fdab109..f98b4c9 100644
  			self.hostName .. "api/trade2/data/leagues",
  			function(response, errMsg)
 diff --git a/src/Classes/TreeTab.lua b/src/Classes/TreeTab.lua
-index 7b1235d..0ea7a84 100644
+index 7b1235d..578783d 100644
 --- a/src/Classes/TreeTab.lua
 +++ b/src/Classes/TreeTab.lua
 @@ -181,7 +181,7 @@ function TreeTabClass:TreeTab(build)
@@ -1917,6 +2059,69 @@ index 7b1235d..0ea7a84 100644
  	self:DrawControls(viewPort)
  end
  
+@@ -662,12 +655,18 @@ function TreeTabClass:OpenVersionConvertPopup(version, ignoreRuthlessCheck)
+ 	controls.warningLabel = new("LabelControl"):LabelControl(nil, { 0, 20, 0, 16 }, "^7Warning: some or all of the passives may be de-allocated due to changes in the tree.\n\n" ..
+ 		"Convert will replace your current tree.\nCopy + Convert will backup your current tree.\n")
+ 	controls.convert = new("ButtonControl"):ButtonControl(nil, { -125, 105, 100, 20 }, "Convert", function()
+-		self:ConvertToVersion(version, true, false, ignoreRuthlessCheck)
+ 		main:ClosePopup()
++		self.controls.versionSelect:SelByValue(self.build.spec.treeVersion, 'value')
++		main.treeCache:ensure({version}, function()
++			self:ConvertToVersion(version, true, false, ignoreRuthlessCheck)
++		end)
+ 	end)
+ 	controls.convertCopy = new("ButtonControl"):ButtonControl(nil, { 0, 105, 125, 20 }, "Copy + Convert", function()
+-		self:ConvertToVersion(version, false, false, ignoreRuthlessCheck)
+ 		main:ClosePopup()
++		self.controls.versionSelect:SelByValue(self.build.spec.treeVersion, 'value')
++		main.treeCache:ensure({version}, function()
++			self:ConvertToVersion(version, false, false, ignoreRuthlessCheck)
++		end)
+ 	end)
+ 	controls.cancel = new("ButtonControl"):ButtonControl(nil, { 125, 105, 100, 20 }, "Cancel", function()
+ 		self.controls.versionSelect:SelByValue(self.build.spec.treeVersion, 'value')
+@@ -681,8 +680,11 @@ function TreeTabClass:OpenVersionConvertAllPopup(version)
+ 	controls.warningLabel = new("LabelControl"):LabelControl(nil, { 0, 20, 0, 16 }, "^7Warning: some or all of the passives may be de-allocated due to changes in the tree.\n\n" ..
+ 		"Convert will replace all trees that are not Version "..treeVersions[version].display..".\nThis action cannot be undone.\n")
+ 	controls.convert = new("ButtonControl"):ButtonControl(nil, { -58, 105, 100, 20 }, "Convert", function()
+-		self:ConvertAllToVersion(version)
+ 		main:ClosePopup()
++		self.controls.versionSelect:SelByValue(self.build.spec.treeVersion, 'value')
++		main.treeCache:ensure({version}, function()
++			self:ConvertAllToVersion(version)
++		end)
+ 	end)
+ 	controls.cancel = new("ButtonControl"):ButtonControl(nil, { 58, 105, 100, 20 }, "Cancel", function()
+ 		main:ClosePopup()
+@@ -704,6 +706,9 @@ function TreeTabClass:OpenImportPopup()
+ 		end
+ 
+ 		-- 20230908. We always create a new Spec()
++		if newTreeVersion_or_errMsg ~= latestTreeVersion and not main.treeCache.ready[newTreeVersion_or_errMsg] then
++			return main.treeCache:ensure({newTreeVersion_or_errMsg}, function() decodePoePlannerTreeLink(treeLink) end)
++		end
+ 		local newSpec = new("PassiveSpec"):PassiveSpec(self.build, newTreeVersion_or_errMsg)
+ 		newSpec.title = controls.name.buf
+ 		newSpec:DecodePoePlannerURL(treeLink, false)  --DecodePoePlannerURL was used above and URL proven correct.
+@@ -719,6 +724,9 @@ function TreeTabClass:OpenImportPopup()
+ 	local function decodeTreeLink(treeLink, newTreeVersion)
+ 		-- newTreeVersion is passed in as an output of validateTreeVersion(). It will always be a valid tree version text string
+ 		-- 20230908. We always create a new Spec()
++		if newTreeVersion ~= latestTreeVersion and not main.treeCache.ready[newTreeVersion] then
++			return main.treeCache:ensure({newTreeVersion}, function() decodeTreeLink(treeLink, newTreeVersion) end)
++		end
+ 		local newSpec = new("PassiveSpec"):PassiveSpec(self.build, newTreeVersion)
+ 		newSpec.title = controls.name.buf
+ 		local errMsg = newSpec:DecodeURL(treeLink)
+@@ -739,7 +747,7 @@ function TreeTabClass:OpenImportPopup()
+ 		-- Return: the passed in tree version as text or latestTreeVersion
+ 		if major and minor then
+ 			--need leading 0 here
+-			local newTreeVersionNum = tonumber(string.format("%d.%02d", major, minor))
++			local newTreeVersionNum = tonumber(string.format("%d.%d", major, minor))
+ 			if newTreeVersionNum >= treeVersions[defaultTreeVersion].num and newTreeVersionNum <= treeVersions[latestTreeVersion].num then
+ 				-- no leading 0 here
+ 				return string.format("%s_%s", major, minor) .. (isRuthless and "_ruthless" or "")
 diff --git a/src/Launch.lua b/src/Launch.lua
 index eba319e..75e70e7 100644
 --- a/src/Launch.lua
@@ -2305,7 +2510,7 @@ index a35456f..b3e0e74 100644
 -return code, errMsg, state, port
 +return nil, "timeout"
 diff --git a/src/Modules/Build.lua b/src/Modules/Build.lua
-index f408567..67c49bd 100644
+index f408567..b592827 100644
 --- a/src/Modules/Build.lua
 +++ b/src/Modules/Build.lua
 @@ -21,6 +21,7 @@ end
@@ -2316,6 +2521,29 @@ index f408567..67c49bd 100644
  local buildMode = new("ControlHost"):ControlHost()
  
  local function InsertIfNew(t, val)
+@@ -31,7 +32,7 @@ local function InsertIfNew(t, val)
+ 	table.insert(t, val)
+ end
+ 
+-function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLink)
++function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLink, saved)
+ 	self.dbFileName = dbFileName
+ 	self.buildName = buildName
+ 	self.importLink = importLink
+@@ -57,11 +58,11 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+ 	self.loadoutsList = {}
+ 	self.activeLoadout = nil
+ 	if buildXML then
+-		if self:LoadDB(buildXML, "Unnamed build") then
++		if self:LoadDB(buildXML, dbFileName or "Unnamed build") then
+ 			self:CloseBuild()
+ 			return
+ 		end
+-		self.modFlag = true
++		self.modFlag = not saved
+ 	else
+ 		if self:LoadDBFile() then
+ 			self:CloseBuild()
 @@ -97,91 +98,61 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
  	local miscTooltip = new("Tooltip"):Tooltip()
  
@@ -2706,7 +2934,17 @@ index f408567..67c49bd 100644
  	self:DrawControls(main.viewPort)
  	if self.controls.breakdown.pinned and self.breakdownInputs and not self.selControl then
  		self:SelectControl(self.controls.breakdown)
-@@ -2093,7 +2065,7 @@ function buildMode:RefreshSkillSelectControls(controls, mainGroup, suffix)
+@@ -1563,8 +1535,7 @@ You should create a backup copy of the build before proceeding.
+ ]])
+ 	controls.convert = new("ButtonControl"):ButtonControl(nil, { -40, 170, 120, 20 }, "Convert to " .. currentVersion, function()
+ 		main:ClosePopup()
+-		self:Shutdown()
+-		self:Init(self.dbFileName, self.buildName, nil, true)
++		main:SetMode("BUILD", self.dbFileName, self.buildName, nil, true)
+ 	end)
+ 	controls.cancel = new("ButtonControl"):ButtonControl(nil, { 60, 170, 70, 20 }, "Cancel", function()
+ 		main:ClosePopup()
+@@ -2093,7 +2064,7 @@ function buildMode:RefreshSkillSelectControls(controls, mainGroup, suffix)
  		end
  		controls.mainSkill.enabled = #displaySkillList > 1
  		controls.mainSkill.selIndex = mainActiveSkill
@@ -2715,7 +2953,7 @@ index f408567..67c49bd 100644
  		controls.mainSkillPart.shown = false
  		controls.mainSkillMineCount.shown = false
  		controls.mainSkillStageCount.shown = false
-@@ -2112,7 +2084,7 @@ function buildMode:RefreshSkillSelectControls(controls, mainGroup, suffix)
+@@ -2112,7 +2083,7 @@ function buildMode:RefreshSkillSelectControls(controls, mainGroup, suffix)
  				end
  				controls.statSet.selIndex = activeEffect.srcInstance["statSet"..suffix] and activeEffect.srcInstance["statSet"..suffix][activeEffect.grantedEffect.id] or 1
  				controls.statSet.enabled = #controls.statSet.list > 1
@@ -2724,7 +2962,7 @@ index f408567..67c49bd 100644
  				if activeEffect.grantedEffect.parts and #activeEffect.grantedEffect.parts > 1 then
  					controls.mainSkillPart.shown = true
  					wipeTable(controls.mainSkillPart.list)
-@@ -2380,7 +2352,9 @@ end
+@@ -2380,7 +2351,9 @@ end
  ---@param actorName string
  function buildMode:AddDisplayStatList(statList, actor, actorName)
  	local statBoxList = self.controls.statBox.list
@@ -2734,7 +2972,7 @@ index f408567..67c49bd 100644
  		if not statData.flag or actor.mainSkill.activeEffect.statSet.skillFlags[statData.flag] then
  			local labelColor = "^7"
  			if statData.color then
-@@ -2409,7 +2383,7 @@ function buildMode:AddDisplayStatList(statList, actor, actorName)
+@@ -2409,7 +2382,7 @@ function buildMode:AddDisplayStatList(statList, actor, actorName)
  							end
  							t_insert(statBoxList, {
  								height = 16,
@@ -2743,7 +2981,7 @@ index f408567..67c49bd 100644
  								self:FormatStat({fmt = "1.f"}, skillData.dps * skillCount, overCapStatVal),
  							})
  							if skillData.skillPart then
-@@ -2461,6 +2435,7 @@ function buildMode:AddDisplayStatList(statList, actor, actorName)
+@@ -2461,6 +2434,7 @@ function buildMode:AddDisplayStatList(statList, actor, actorName)
  							height = 16,
  							labelColor..statData.label..":",
  							formattedStat,
@@ -2751,7 +2989,7 @@ index f408567..67c49bd 100644
  							breakdown = breakdown,
  							modNames = statData.modNames,
  							underline = { false, not not breakdown },
-@@ -2552,7 +2527,9 @@ end
+@@ -2552,7 +2526,9 @@ end
  -- Build list of side bar stats
  function buildMode:RefreshStatList()
  	self.controls.warnings.lines = {}
@@ -2762,7 +3000,7 @@ index f408567..67c49bd 100644
  	if self.calcsTab.mainEnv.player.mainSkill.infoMessage then
  			if #self.calcsTab.mainEnv.player.mainSkill.infoMessage > 40 then
  				for line in string.gmatch(self.calcsTab.mainEnv.player.mainSkill.infoMessage, "([^:]+)") do
-@@ -2566,7 +2543,7 @@ function buildMode:RefreshStatList()
+@@ -2566,7 +2542,7 @@ function buildMode:RefreshStatList()
  		end
  	end
  	if self.calcsTab.mainEnv.minion then
@@ -2771,7 +3009,7 @@ index f408567..67c49bd 100644
  		if self.calcsTab.mainEnv.minion.mainSkill.infoMessage then
  			-- Split the line if too long
  			if #self.calcsTab.mainEnv.minion.mainSkill.infoMessage > 40 then
-@@ -2582,13 +2559,15 @@ function buildMode:RefreshStatList()
+@@ -2582,13 +2558,15 @@ function buildMode:RefreshStatList()
  		end
  		self:AddDisplayStatList(self.minionDisplayStats, self.calcsTab.mainEnv.minion, "minion")
  		t_insert(statBoxList, { height = 10 })
@@ -2789,7 +3027,7 @@ index f408567..67c49bd 100644
  	self:EstimatePlayerProgress()
  end
 diff --git a/src/Modules/Main.lua b/src/Modules/Main.lua
-index 6b9091c..05ddbd5 100644
+index 6b9091c..2a6b649 100644
 --- a/src/Modules/Main.lua
 +++ b/src/Modules/Main.lua
 @@ -16,6 +16,7 @@ local m_pi = math.pi
@@ -2800,7 +3038,15 @@ index 6b9091c..05ddbd5 100644
  LoadModule("Modules/CalcFormat")
  LoadModule("Modules/Data")
  LoadModule("Modules/ModTools")
-@@ -88,7 +89,7 @@ function main:Init()
+@@ -56,6 +57,7 @@ function main:Init()
+ 	self.modes["BUILD"] = LoadModule("Modules/Build")
+ 
+ 	self.popups = { }
++	self.treeCache = dofile("i18n/treecache.lua")
+ 	self.sharedItemList = { }
+ 	self.sharedItemSetList = { }
+ 	self.gameAccounts = { }
+@@ -88,7 +90,7 @@ function main:Init()
  		if not self.userPath then
  			self:OpenPathPopup(invalidPath, errMsg, ignoreBuild)
  		else
@@ -2809,7 +3055,7 @@ index 6b9091c..05ddbd5 100644
  		end
  	end
  
-@@ -154,7 +155,7 @@ function main:Init()
+@@ -154,7 +156,7 @@ function main:Init()
  
  	local function loadItemDBs()
  		for type, typeList in pairsYield(data.uniques) do
@@ -2818,7 +3064,7 @@ index 6b9091c..05ddbd5 100644
  				local newItem = new("Item"):Item(raw, "UNIQUE", true)
  				if newItem.base then
  					itemLib.addRuneforgingBaseVariants(newItem)
-@@ -244,11 +245,11 @@ function main:Init()
+@@ -244,11 +246,11 @@ function main:Init()
  	end
  	self.controls.forkLabel = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 148, -26, 0, 16 }, "")
  	self.controls.forkLabel.label = function()
@@ -2832,7 +3078,7 @@ index 6b9091c..05ddbd5 100644
  	end
  	self.controls.devMode = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 0, -26, 0, 20 }, colorCodes.NEGATIVE .. "Dev Mode")
  	self.controls.devMode.shown = function()
-@@ -368,11 +369,13 @@ function main:CanExit()
+@@ -368,11 +370,13 @@ function main:CanExit()
  end
  
  function main:Shutdown()
@@ -2846,7 +3092,15 @@ index 6b9091c..05ddbd5 100644
  	self.screenW, self.screenH = GetVirtualScreenSize()
  
  	if self.screenH > self.screenW then
-@@ -393,6 +396,13 @@ function main:OnFrame()
+@@ -386,13 +390,20 @@ function main:OnFrame()
+ 		end
+ 		self.mode = self.newMode
+ 		self.newMode = nil
+-		self:CallMode("Init", unpack(self.newModeArgs))
++		self:CallMode("Init", unpack(self.newModeArgs, 1, self.newModeArgs.n))
+ 		if self.newModeChangeToTree then
+ 			self.modes[self.mode].viewMode = "TREE"
+ 		end
  		self.newModeChangeToTree = false
  	end
  
@@ -2860,7 +3114,7 @@ index 6b9091c..05ddbd5 100644
  	self.viewPort = { x = 0, y = 0, width = self.screenW, height = self.screenH }
  
  	if self.popups[1] then
-@@ -457,10 +467,10 @@ function main:OnFrame()
+@@ -457,10 +468,10 @@ function main:OnFrame()
  	end
  
  	-- Draw main controls
@@ -2874,7 +3128,39 @@ index 6b9091c..05ddbd5 100644
  	self:DrawControls(self.viewPort)
  
  	if self.popups[1] then
-@@ -590,16 +600,6 @@ function main:LoadSettings(ignoreBuild)
+@@ -533,7 +544,31 @@ function main:OnChar(key)
+ 	t_insert(self.inputEvents, { type = "Char", key = key })
+ end
+ 
++-- Keep the current build alive until all trees in the XML snapshot are ready.
++function main:OpenBuild(path, name, text, convert, link, onReady)
++	local saved = path and not text
++	if saved then
++		local file = io.open(path, "rb")
++		if file then
++			text = file:read("*a")
++			file:close()
++		end
++		if not text then
++			self:OpenMessagePopup("빌드 열기", "빌드 파일을 읽을 수 없습니다.")
++			return
++		end
++	end
++	local function open()
++		if onReady then onReady() end
++		self.newMode = "BUILD"
++		self.newModeArgs = {path, name, text, convert, link, saved, n = 6}
++	end
++	if text then return self.treeCache:withBuild(text, open) end
++	open()
++end
++
+ function main:SetMode(newMode, ...)
++	if newMode == "BUILD" then return self:OpenBuild(...) end
+ 	self.newMode = newMode
+ 	self.newModeArgs = {...}
+ end
+@@ -590,16 +625,6 @@ function main:LoadSettings(ignoreBuild)
  			elseif node.elem == "Accounts" then
  				self.lastAccountName = node.attrib.lastAccountName
  				self.lastRealm = node.attrib.lastRealm
@@ -2891,7 +3177,7 @@ index 6b9091c..05ddbd5 100644
  			elseif node.elem == "Misc" then
  				if node.attrib.buildSortMode then
  					self.buildSortMode = node.attrib.buildSortMode
-@@ -786,10 +786,7 @@ function main:SaveSettings()
+@@ -786,10 +811,7 @@ function main:SaveSettings()
  		return true
  	end
  	t_insert(setXML, mode)
@@ -2903,7 +3189,7 @@ index 6b9091c..05ddbd5 100644
  	t_insert(setXML, accounts)
  	local sharedItemList = { elem = "SharedItems" }
  	for _, verItem in ipairs(self.sharedItemList) do
-@@ -1485,11 +1482,14 @@ function main:OpenAboutPopup(helpSectionIndex)
+@@ -1485,11 +1507,14 @@ function main:OpenAboutPopup(helpSectionIndex)
  	controls.close = new("ButtonControl"):ButtonControl({ "TOPRIGHT", nil, "TOPRIGHT" }, { -10, 10, 50, 20 }, "Close", function()
  		self:ClosePopup()
  	end)
@@ -2923,7 +3209,7 @@ index 6b9091c..05ddbd5 100644
  	controls.verLabel = new("ButtonControl"):ButtonControl({ "TOPLEFT", nil, "TOPLEFT" }, { 10, 85, 100, 18 }, "^7Version history:", function()
  		controls.changelog.list = changeList
  		controls.changelog.sectionHeights = changeVersionHeights
-@@ -1509,7 +1509,7 @@ function main:DrawBackground(viewPort, keepLayer)
+@@ -1509,7 +1534,7 @@ function main:DrawBackground(viewPort, keepLayer)
  	if not keepLayer then
  		SetDrawLayer(nil, -100)
  	end
