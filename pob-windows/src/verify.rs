@@ -1,6 +1,20 @@
 // The fixture is injected in the temporary staging directory after packaging.
 // Run through WebView2 so the character test covers both asynchronous UI loops.
 use super::*;
+pub(super) fn trace(step: &str) {
+    use std::io::Write;
+    if let Ok(app) = std::env::current_exe() {
+        let path = app.with_file_name("ui-progress.txt");
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            && f.metadata().is_ok_and(|m| m.len() < 8192)
+        {
+            let _ = writeln!(f, "{step}");
+        }
+    }
+}
 #[derive(Default)]
 pub(super) struct Check {
     step: u8,
@@ -12,6 +26,9 @@ impl Check {
     }
     pub(super) fn tick(&mut self, shell: &mut Shell) -> Result<()> {
         self.ticks += 1;
+        if self.ticks == 1 {
+            trace(&format!("step {}", self.step));
+        }
         ensure!(
             self.ticks < 250,
             "Windows UI timeout at step {} ({:?})",

@@ -48,8 +48,12 @@ if __name__ == "__main__":
         with (app/"src/entry-windows.lua").open("a", encoding="utf-8") as entry:
             entry.write('\ndofile("windows-qa.lua")\n')
         try:
-            subprocess.run([app/"PoE2Builds.exe", "--verify", test], cwd=app, check=True, timeout=190)
+            subprocess.run([app/"PoE2Builds.exe", "--verify", test], cwd=app, check=True, timeout=100)
             if not (app/"ui-pass.txt").exists():
                 raise RuntimeError("Windows app exited before completing UI checks")
         finally:
             server.shutdown()
+            for name in ('ui-progress.txt', 'lua-progress.txt'):
+                trace=app/name
+                if trace.exists():
+                    print(trace.read_text(encoding="utf-8",errors="replace")[-2000:],flush=True)

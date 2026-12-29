@@ -42,6 +42,7 @@ pub enum Event {
     Message(Tab, String),
     External(String),
     Resize,
+    Check,
     Close,
     Click(usize),
     Found(Guide),
@@ -352,6 +353,9 @@ impl Shell {
                 tab,
             )?);
         }
+        if self.testing {
+            verify::trace(&format!("show {tab:?}"));
+        }
         self.tab = tab;
         engine::cover(tab);
         ACTIVE.store(tab as usize + 1, Ordering::Relaxed);
@@ -597,17 +601,26 @@ impl Shell {
             Event::Show(tab) => self.display(tab)?,
             Event::External(uri) => system::open(&uri)?,
             Event::Character(state) if self.tab == Tab::Character => {
+                if self.testing {
+                    verify::trace(&format!("character {}", state["phase"]));
+                }
                 if let Some(page) = self.page(self.tab) {
                     page.send(&json!({"state":state}).to_string())?;
                 }
             }
             Event::Attach(window, path) => {
+                if self.testing {
+                    verify::trace("attach");
+                }
                 if self.engine.child.0 as isize != window {
                     self.engine.attach(self.win.panel, window)?;
                 }
                 self.library.lock().unwrap().set_root(&path)?;
                 self.resize()?;
                 self.refresh("", true);
+                if self.testing {
+                    verify::trace("attached");
+                }
             }
             Event::Message(tab, data) => {
                 if let Err(error) = self.receive(tab, data) {
@@ -639,6 +652,9 @@ mod verify;
 fn run(root: &Path, home: PathBuf, test: Option<&Path>) -> Result<()> {
     std::fs::create_dir_all(&home)?;
     let testing = test.is_some();
+    if testing {
+        verify::trace("database");
+    }
     if let Some(release) = test {
         ensure!(Guide::default().update(&home, Some(release))?.0);
         ensure!(!Guide::find(&home, root).update(&home, Some(release))?.0);
@@ -646,6 +662,9 @@ fn run(root: &Path, home: PathBuf, test: Option<&Path>) -> Result<()> {
     let mut library = Library::default();
     library.set_root(&configured_root(&home))?;
     let library = Arc::new(Mutex::new(library));
+    if testing {
+        verify::trace("window");
+    }
     let win = Window::new()?;
     let hwnd = win.hwnd;
     let (tx, rx) = mpsc::channel();
@@ -657,6 +676,9 @@ fn run(root: &Path, home: PathBuf, test: Option<&Path>) -> Result<()> {
         let _ = ShowWindow(hwnd, SW_SHOW);
     }
     let engine = Engine::launch(home.clone(), root.to_owned(), library.clone(), testing)?;
+    if testing {
+        verify::trace("WebView2 environment");
+    }
     let env = pages::environment(&home)
         .context("Microsoft Edge WebView2 Runtime 설치를 확인해 주세요.")?;
     let mut shell = Shell {
@@ -674,13 +696,20 @@ fn run(root: &Path, home: PathBuf, test: Option<&Path>) -> Result<()> {
         ticket: 0,
         testing,
     };
+    if testing {
+        verify::trace("library");
+    }
     shell.check(false)?;
     shell.display(Tab::Library)?;
     let mut qa = verify::Check::default();
     if testing {
-        unsafe {
-            SetTimer(Some(hwnd), 1, 200, None);
-        }
+        verify::trace("message loop");
+        std::thread::spawn(|| {
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                post(Event::Check);
+            }
+        });
     }
     loop {
         let mut msg = MSG::default();
@@ -690,10 +719,19 @@ fn run(root: &Path, home: PathBuf, test: Option<&Path>) -> Result<()> {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        while let Ok(event) = rx.try_recv() {
+        // Dispatch a bounded batch, then allow Windows to deliver input.
+        for _ in 0..64 {
+            let Ok(event) = rx.try_recv() else { break };
+            if matches!(event, Event::Check) && testing {
+                qa.tick(&mut shell)?;
+                continue;
+            }
             let exiting = matches!(event, Event::Exit(_));
             match shell.handle(event) {
                 Ok(false) => {
+                    if testing {
+                        verify::trace("engine exit");
+                    }
                     ensure!(!testing || qa.done(), "unexpected engine exit");
                     if testing {
                         std::fs::write(root.join("ui-pass.txt"), "ok")?;
@@ -706,9 +744,6 @@ fn run(root: &Path, home: PathBuf, test: Option<&Path>) -> Result<()> {
                 }
                 Ok(true) => {}
             }
-        }
-        if testing && msg.message == WM_TIMER && msg.hwnd == hwnd && msg.wParam.0 == 1 {
-            qa.tick(&mut shell)?;
         }
     }
 }
@@ -741,7 +776,7 @@ pub fn start() {
     })();
     if let Err(e) = result {
         if test.is_some() {
-            let _ = std::fs::write("verify-failure.txt", format!("{e:#}"));
+            verify::trace(&format!("failure {e:#}"));
         } else {
             unsafe {
                 MessageBoxW(
