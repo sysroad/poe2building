@@ -51,7 +51,7 @@ do
 						local f=assert(io.open(main.userPath..name..".xml","w"));f:write(xml);f:close()
 					end
 				end
-				assert(after==savedBuild and b.unsaved)
+				assert(after==savedBuild and b.unsaved and not b.dbFileName and not b.libraryTitle)
 				ConPrintf("WK TEST PASS round trip preserves unsaved PoB")
 				stage=3
 				frame=0

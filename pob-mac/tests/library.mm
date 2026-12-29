@@ -79,5 +79,37 @@ int main(int argc,char **argv){@autoreleasepool{
     assert([NSFileManager.defaultManager removeItemAtURL:prior error:nil]);
     [migrated migrateMetadataFrom:old];
     assert(migrated.cards.count==0);
+    for(NSDictionary *row in library.cards){
+        if(![row[@"title"] isEqual:values[@"title"]])continue;
+        key=row[@"id"];
+        NSNumber *modified=row[@"modified"];
+        assert(![library trash:key modified:@0 recycle:^BOOL(NSURL *folder){abort();}]);
+        assert(![library trash:key modified:modified recycle:^BOOL(NSURL *folder){
+            NSURL *moved=[folder URLByAppendingPathComponent:file.lastPathComponent];
+            assert([readCard(moved) isEqual:values]&&[readBuild(moved) isEqual:xml]);
+            return NO;
+        }]);
+        assert([readCard(file) isEqual:values]&&[readBuild(file) isEqual:xml]);
+        NSURL *bin=[home URLByAppendingPathComponent:@"Bin"];
+        assert([library trash:key modified:modified recycle:^BOOL(NSURL *folder){
+            return [NSFileManager.defaultManager moveItemAtURL:folder toURL:bin error:nil];
+        }]);
+        NSURL *recycled=[bin URLByAppendingPathComponent:file.lastPathComponent];
+        assert(!readCard(file)&&!readBuild(file)&&[readBuild(recycled) isEqual:xml]&&[readCard(recycled) isEqual:values]);
+        assert(![library trash:key modified:modified recycle:^BOOL(NSURL *folder){abort();}]);
+    }
+    assert(library.cards.count==2);
+    for(NSDictionary *row in library.cards){
+        NSURL *plain=[library resolve:row[@"id"]];
+        if(readCard(plain))continue;
+        assert([NSFileManager.defaultManager createSymbolicLinkAtURL:infoFile(plain) withDestinationURL:two error:nil]);
+        assert(![library trash:row[@"id"] modified:row[@"modified"] recycle:^BOOL(NSURL *folder){abort();}]);
+        assert([NSFileManager.defaultManager removeItemAtURL:infoFile(plain) error:nil]);
+        assert([library trash:row[@"id"] modified:row[@"modified"] recycle:^BOOL(NSURL *folder){
+            return [NSFileManager.defaultManager moveItemAtURL:folder toURL:[home URLByAppendingPathComponent:@"XML only"] error:nil];
+        }]);
+    }
+    assert(library.cards.count==1&&[readBuild(two) isEqual:xml]);
+    puts("PASS paired trash, rollback, missing metadata, symlink and stale card refusal");
     puts("PASS empty first launch, user cards, edits and deletions, duplicate import, invalid data, metadata and legacy migration");
 }}

@@ -47,6 +47,27 @@ internal static class Program
             string id=lib.Cards().Single()["id"]!.ToString();
             lib.Edit(id,new JsonObject{["title"]="테스트",["league"]="SSF"});
             if(lib.Cards().Single()["league"]!.ToString()!="SSF"||!File.ReadAllBytes(lib.Resolve(id)).SequenceEqual(xml))throw new InvalidDataException();
+            string file=lib.Resolve(id), bin=Path.Combine(tmp,"Bin");
+            long modified=lib.Cards().Single()["modified"]!.GetValue<long>();
+            foreach(long stamp in new[]{modified-1,modified}){
+                try{
+                    lib.Trash(id,stamp,_=>{
+                        if(stamp!=modified)throw new InvalidOperationException("stale card");
+                        throw new IOException("unavailable bin");
+                    });
+                    throw new InvalidOperationException("expected failure");
+                }catch(IOException){}
+                if(Library.DisplayTitle(file)!="테스트"||!File.ReadAllBytes(file).SequenceEqual(xml))
+                    throw new InvalidDataException("rollback");
+            }
+            lib.Trash(id,modified,folder=>Directory.Move(folder,bin));
+            string recycled=Path.Combine(bin,Path.GetFileName(file));
+            if(lib.Cards().Count!=0||Library.DisplayTitle(file)!=null||Library.DisplayTitle(recycled)!="테스트"||
+               !File.ReadAllBytes(recycled).SequenceEqual(xml))throw new InvalidDataException("pair");
+            if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true"){
+                RecycleBin.Move(bin);
+                if(Directory.Exists(bin))throw new InvalidOperationException("Recycle Bin");
+            }
             var data=new GuideData(tmp,root);
             if(!data.Update(release).GetAwaiter().GetResult().Changed)throw new InvalidDataException();
             data.Find();

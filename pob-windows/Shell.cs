@@ -182,6 +182,17 @@ internal sealed class Shell : Form
                 case "edit":
                     lock(library)library.Edit(command["id"]!.ToString(),command["fields"]!.AsObject());
                     RefreshCards("카드 정보를 저장했습니다.");return;
+                case "trash":
+                    try{
+                        string removed;
+                        lock(library)removed=library.Trash(command["id"]!.GetValue<string>(),
+                            command["modified"]!.GetValue<long>(),RecycleBin.Move);
+                        engine.Deleted(removed);
+                        RefreshCards("빌드를 휴지통으로 옮겼습니다.");
+                    }catch(Exception){
+                        RefreshCards("휴지통으로 옮기지 못했습니다. 파일 변경 여부와 폴더 권한을 확인하세요.",false);
+                    }
+                    return;
                 case "code":
                     var xml=Library.Decode(command["code"]!.ToString());
                     lock(library)library.Import(xml,command["title"]!.ToString());

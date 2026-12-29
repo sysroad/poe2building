@@ -46,6 +46,7 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
 @property BOOL busy,editorReady,openingDB,reportUpdate;
 @property NSUInteger scan;
 @property NSArray *lastCards;
+@property NSMutableArray<NSString *> *removed;
 @property dispatch_queue_t libraryQueue;
 @property WKWebsiteDataStore *store;
 @end
@@ -196,6 +197,20 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
     else if(library&&[action isEqual:@"edit"]&&safeName(key)){
         BOOL ok=[_builds edit:key fields:message.body[@"fields"]];
         [self refreshCards:ok?@"카드 정보 저장 완료":@"저장하지 못했습니다. 출처는 https 주소여야 합니다. 파일과 저장 권한도 확인하세요." success:ok];
+    }
+    else if(library&&[action isEqual:@"trash"]&&safeName(key)&&[message.body[@"modified"] isKindOfClass:NSNumber.class]){
+        NSURL *file=[_builds trash:key modified:message.body[@"modified"] recycle:^BOOL(NSURL *folder){
+#ifdef POB_GUIDE_TEST
+            return [NSFileManager.defaultManager moveItemAtURL:folder toURL:[self.home URLByAppendingPathComponent:@"QA Trash"] error:nil];
+#else
+            return [NSFileManager.defaultManager trashItemAtURL:folder resultingItemURL:nil error:nil];
+#endif
+        }];
+        if(file){
+            if(!_removed)_removed=[NSMutableArray array];
+            [_removed addObject:file.path.precomposedStringWithCanonicalMapping];
+        }
+        [self refreshCards:file?@"빌드를 휴지통으로 옮겼습니다.":@"휴지통으로 옮기지 못했습니다. 파일 변경 여부와 폴더 권한을 확인하세요." success:file!=nil];
     }
     else if(library&&[action isEqual:@"file"])[self chooseBuild];
     else if(library&&[action isEqual:@"code"]&&[message.body[@"title"] isKindOfClass:NSString.class]&&[message.body[@"title"] length]<=100){
@@ -495,6 +510,12 @@ static int saveCharacter(lua_State *L){
     if(!title)return 0;
     lua_pushstring(L,title.UTF8String);return 1;
 }
+static int deleted(lua_State *L){
+    if(!desktop.removed.count)return 0;
+    lua_pushstring(L,desktop.removed.firstObject.UTF8String);
+    [desktop.removed removeObjectAtIndex:0];
+    return 1;
+}
 static int poll(lua_State *L){
     NSDictionary *item=desktop.pending;if(!item)return 0;
     desktop.pending=nil;
@@ -507,6 +528,6 @@ static int poll(lua_State *L){
     return 3;
 }
 extern "C" int luaopen_poeguide(lua_State *L){
-    const luaL_Reg methods[]={{"ready",ready},{"characterPoll",characterPoll},{"renderCharacter",renderCharacter},{"saveCharacter",saveCharacter},{"start",start},{"show",show},{"cardTitle",cardTitle},{"update",update},{"library",library},{"editor",editor},{"visible",visible},{"mode",mode},{"poll",poll},{nullptr,nullptr}};
+    const luaL_Reg methods[]={{"ready",ready},{"characterPoll",characterPoll},{"renderCharacter",renderCharacter},{"saveCharacter",saveCharacter},{"start",start},{"show",show},{"cardTitle",cardTitle},{"update",update},{"library",library},{"editor",editor},{"visible",visible},{"mode",mode},{"poll",poll},{"deleted",deleted},{nullptr,nullptr}};
     luaL_register(L,"poeguide",methods);return 1;
 }

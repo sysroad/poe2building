@@ -41,6 +41,7 @@ package.preload.poeguide = function()
             if type(path) == "string" then return query(7, path) end
         end,
         characterPoll = function() return query(9) end,
+        deleted = function() return query(12) end,
         renderCharacter = function(state) send(10, state) end,
         saveCharacter = function(xml, title)
             return query(11, json.encode({ xml = xml, title = title }))

@@ -94,6 +94,16 @@ window.addEventListener('load',async()=>{
     if($('#edit form').elements.note.value!=='검증')throw Error('Saved note missing');
     $('#discard').click();
     log('PASS editor updated in place');
+    $('.trash').click();
+    if(!$('#trash').open||document.activeElement!==$('#trash button[type=button]')||
+       !$('#trash .target').textContent.includes('QA 빌드.xml')||$('#trash strong').textContent!=='QA 테스트')
+      throw Error('trash confirmation');
+    $('#trash button[type=button]').click();
+    if($('#trash').open||count()!==1)throw Error('trash cancel');
+    $('.trash').click();
+    $('#trash button[type=submit]').click();
+    await wait(()=>!$('#empty').hidden&&!count());
+    log('PASS card trash confirmation, cancel and removal');
     send('guide');
 
     return;

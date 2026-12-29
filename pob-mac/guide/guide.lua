@@ -73,6 +73,15 @@ function launch:OnFrame(...)
 	end
 	if self.promptMsg then guide.editor() return end
 	if not main or not main.mode or not main.popups then return end
+	-- Keep open edits in memory. Saving the detached build must ask for a new file.
+	local current = main.modes.BUILD
+	if guide.deleted then
+		for path in guide.deleted do
+			if current.dbFileName and current.dbFileName:gsub("\\", "/") == path then
+				current.dbFileName, current.libraryTitle, lastFile = false, nil, nil
+			end
+		end
+	end
 	if started ~= main.buildPath and main.buildPath then
 		guide.start(main.buildPath)
 		started = main.buildPath
@@ -89,7 +98,6 @@ function launch:OnFrame(...)
 	end
 	if guide.visible() then refreshTitle = true return end
 	if main.popups[1] or main.newMode then return end
-	local current = main.modes.BUILD
 	if refreshTitle or current.dbFileName ~= lastFile then
 		lastFile, refreshTitle = current.dbFileName, false
 		current.libraryTitle = guide.cardTitle(lastFile)

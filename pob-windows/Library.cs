@@ -114,6 +114,45 @@ internal sealed class Library
         return path;
     }
     public static string? DisplayTitle(string path)=>ReadJson(Info(path))["title"]?.ToString();
+    static long Modified(string path)=>new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds();
+    public string Trash(string id,long modified,Action<string> recycle)
+    {
+        string path=Resolve(id), info=Info(path);
+        if(originals[id]["modified"]!.GetValue<long>()!=modified||Modified(path)!=modified)
+            throw new IOException();
+        bool annotated=true;
+        try{
+            if((File.GetAttributes(info)&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=0)
+                throw new InvalidDataException();
+        }catch(FileNotFoundException){annotated=false;}
+        // Move both files together as a single restorable shell item.
+        string name=Path.GetFileNameWithoutExtension(path);
+        if(name.Length>40)name=name[..(char.IsHighSurrogate(name[39])?39:40)];
+        string folder=Path.Combine(Path.GetDirectoryName(path)!,$"PoB - {name} ({Guid.NewGuid().ToString("N")[..8]})");
+        string moved=Path.Combine(folder,Path.GetFileName(path));
+        if(Path.Exists(folder))throw new IOException();
+        Directory.CreateDirectory(folder);
+        bool xmlMoved=false,infoMoved=false;
+        try{
+            if(Link(folder))throw new IOException();
+            File.Move(path,moved);
+            xmlMoved=true;
+            if(annotated){
+                File.Move(info,Info(moved));
+                infoMoved=true;
+            }
+            recycle(folder);
+            paths.Remove(path);
+            originals.Remove(id);
+            return path;
+        }catch{
+            // Never replace a concurrent save, or recursively remove any files.
+            try{if(infoMoved)File.Move(Info(moved),info);}
+            finally{if(xmlMoved)File.Move(moved,path);}
+            Directory.Delete(folder,false);
+            throw;
+        }
+    }
     public void Edit(string id,JsonObject data)
     {
         var path=Resolve(id);
@@ -141,7 +180,7 @@ internal sealed class Library
                 row["id"]=id;
                 row["fileTitle"]=title;
                 row["title"]=title;
-                row["modified"]=new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds();
+                row["modified"]=Modified(path);
                 string folder=Path.GetRelativePath(Root,Path.GetDirectoryName(path)!);
                 row["folder"]=folder=="."?"":folder;
                 originals[id]=row.DeepClone().AsObject();

@@ -44,7 +44,15 @@ footer{justify-content:flex-end;margin-top:17px}.error{color:#efa999}
 .time{gap:12px;white-space:nowrap}
 .time span{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#aeb9c7;margin-right:auto}
 .time button{background:none;font-size:12px;border:none;padding:4px 0;color:#ced7e2}
-.time .edit{position:relative;z-index:1}
+.time .edit,.time .trash{position:relative;z-index:1}
+.time .trash{color:#e6aaa1}
+.time .trash:hover{color:#ffc1b8}
+#trash{width:440px}
+#trash .target{margin-top:18px;padding:14px;background:#11161d;border-radius:8px;overflow-wrap:anywhere;color:var(--gold)}
+#trash .target div{color:#acb8c6;font-size:13px;margin-top:5px}
+#trash p{color:#ced7e2;line-height:1.65;word-break:keep-all}
+#trash button[type=submit]{background:#963c3b;border-color:#b55452;color:white}
+#trash button[type=submit]:hover{background:#b04443}
 .time .open{color:var(--gold);font-weight:600}
 .time .open:after{content:'';position:absolute;inset:0}
 .time button:hover{text-decoration:underline}

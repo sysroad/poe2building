@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
 #import <zlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 // A build is always the editor's own XML. WebKit only gets display data and
 // per-scan identifiers, never a path it can send back to the filesystem.
@@ -11,6 +13,7 @@
 @property NSDictionary<NSString *,NSURL *> *files;
 - (NSArray *)cards;
 - (NSURL *)resolve:(NSString *)key;
+- (NSURL *)trash:(NSString *)key modified:(NSNumber *)modified recycle:(BOOL (^)(NSURL *))recycle;
 - (NSString *)importData:(NSData *)data title:(NSString *)name;
 @end
 
@@ -155,7 +158,7 @@ static NSDictionary *readCard(NSURL *url){
         NSString *resolved=url.URLByResolvingSymlinksInPath.path;
         NSString *relative=[resolved substringFromIndex:resolvedRoot.path.length+1];
         info[@"folder"]=relative.stringByDeletingLastPathComponent.precomposedStringWithCanonicalMapping;
-        info[@"modified"]=@(date.timeIntervalSince1970*1000);
+        info[@"modified"]=@((long long)(date.timeIntervalSince1970*1000));
         info[@"fileTitle"]=info[@"title"];
         originals[key]=[info copy];
         NSDictionary *custom=readCard(url);
@@ -169,6 +172,40 @@ static NSDictionary *readCard(NSURL *url){
 - (NSURL *)resolve:(NSString *)key{
     NSURL *url=_files[key];
     return [self inside:url] && inspectBuild(readBuild(url)) ? url : nil;
+}
+- (NSURL *)trash:(NSString *)key modified:(NSNumber *)modified recycle:(BOOL (^)(NSURL *))recycle{
+    // Recheck the displayed file without reusing the directory enumerator's cached attributes.
+    NSURL *original=_files[key];
+    if(!original||![_originals[key][@"modified"] isEqual:modified])return nil;
+    NSURL *file=[NSURL fileURLWithPath:original.path isDirectory:NO];
+    NSDate *date=nil;
+    if(![self inside:file]||
+       ![file.URLByResolvingSymlinksInPath.path.stringByDeletingLastPathComponent.precomposedStringWithCanonicalMapping
+         isEqual:[_root.URLByResolvingSymlinksInPath.path.precomposedStringWithCanonicalMapping stringByAppendingPathComponent:_originals[key][@"folder"]]]||
+       ![file getResourceValue:&date forKey:NSURLContentModificationDateKey error:nil]||
+       (long long)(date.timeIntervalSince1970*1000)!=modified.longLongValue||!inspectBuild(readBuild(file)))return nil;
+    NSURL *info=infoFile(file);
+    struct stat st;
+    BOOL annotated=lstat(info.fileSystemRepresentation,&st)==0;
+    if(annotated?!S_ISREG(st.st_mode):errno!=ENOENT)return nil;
+
+    // A single directory is one recoverable item, even when the sidecar is hidden.
+    NSString *name=file.URLByDeletingPathExtension.lastPathComponent;
+    while([name lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>100)
+        name=[name substringToIndex:[name rangeOfComposedCharacterSequenceAtIndex:name.length-1].location];
+    NSString *label=[NSString stringWithFormat:@"PoB - %@ (%@)",name,[NSUUID.UUID.UUIDString substringToIndex:8]];
+    NSURL *folder=[file.URLByDeletingLastPathComponent URLByAppendingPathComponent:label isDirectory:YES];
+    if(mkdir(folder.fileSystemRepresentation,0700))return nil;
+    NSURL *moved=[folder URLByAppendingPathComponent:file.lastPathComponent];
+    BOOL xmlOK=renamex_np(file.fileSystemRepresentation,moved.fileSystemRepresentation,RENAME_EXCL)==0;
+    BOOL infoOK=xmlOK&&annotated&&renamex_np(info.fileSystemRepresentation,infoFile(moved).fileSystemRepresentation,RENAME_EXCL)==0;
+    if(xmlOK&&(!annotated||infoOK)&&recycle(folder))return file;
+
+    // Never overwrite a concurrent save or recursively delete a failed transfer.
+    if(infoOK)renamex_np(infoFile(moved).fileSystemRepresentation,info.fileSystemRepresentation,RENAME_EXCL);
+    if(xmlOK)renamex_np(moved.fileSystemRepresentation,file.fileSystemRepresentation,RENAME_EXCL);
+    rmdir(folder.fileSystemRepresentation);
+    return nil;
 }
 - (NSString *)importData:(NSData *)data title:(NSString *)name{
     NSDictionary *meta=inspectBuild(data);

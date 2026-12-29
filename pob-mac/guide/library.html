@@ -64,5 +64,13 @@
     <footer><button type="button" id="discard">취소</button><button class="gold">저장</button></footer>
   </form>
 </dialog>
+<dialog id="trash" aria-labelledby="trash-heading" aria-describedby="trash-description">
+  <form>
+    <h2 id="trash-heading">이 빌드를 삭제할까요?</h2>
+    <div class="target"><strong></strong><div></div></div>
+    <p id="trash-description">보관함의 XML 파일과 저장된 카드 정보를 한 폴더에 담아 휴지통으로 옮깁니다. 휴지통에서 함께 복원할 수 있습니다.</p>
+    <footer><button type="button" autofocus>취소</button><button type="submit">휴지통으로 이동</button></footer>
+  </form>
+</dialog>
 <div id="toast" role="status" hidden></div>
 </html>

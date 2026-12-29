@@ -43,11 +43,15 @@ with log.open('w') as out:
 installed=home/'Library/Application Support/PathOfBuilding-i18n-PoE2-KR/PoE2-Guide.sqlite'
 assert installed.read_bytes()==(base/'dist/PoE2-Guide.sqlite').read_bytes()
 print('PASS automatic first launch guide installation')
+recycled=profile/'QA Trash'
+assert len(list(recycled.glob('*.xml')))==1 and len(list(recycled.glob('*.pobinfo')))==1
+assert not list((profile/'Builds').rglob('*.pobinfo'))
+print('PASS XML and companion moved together in disposable profile')
 if '--legacy' in sys.argv:
     assert not (previous/'tree.lua').exists() and (previous/'tree.json').read_text()=='custom'
     assert (profile/'src/mybuild.xml').read_bytes()==xml and (profile/'src/Data').is_symlink()
     assert not (profile/'src/Launch.lua').exists()
-    saved=list((profile/'Builds').rglob('*.xml'))
+    saved=list(recycled.glob('*.xml'))
     assert any(b'treeVersion="0_1"' in f.read_bytes() and b'level="81"' in f.read_bytes() for f in saved)
     print('PASS legacy runtime cleanup, custom files preserved and 0.1 tree saved')
 else:

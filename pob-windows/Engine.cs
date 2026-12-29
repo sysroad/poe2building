@@ -24,6 +24,8 @@ internal sealed class Engine(Shell shell,Panel host,string home,string install)
     StartupConsole? startup;
     public bool StartupConsoleHidden=>startup?.Hidden==true;
     string? pending,character;
+    readonly System.Collections.Concurrent.ConcurrentQueue<string> removed=new();
+    public void Deleted(string path)=>removed.Enqueue(path.Replace('\\','/'));
     public bool Attached=>window!=0&&GetParent(window)==host.Handle;
     public void Character(string? command)=>Interlocked.Exchange(ref character,command);
     public volatile bool Covered=true;
@@ -86,12 +88,13 @@ internal sealed class Engine(Shell shell,Panel host,string home,string install)
         try{
             if(op==1)return Covered?1:0;
             string? value=Marshal.PtrToStringUTF8(text);
-            if(op is 7 or 8 or 9 or 11){
+            if(op is 7 or 8 or 9 or 11 or 12){
                 string? answer=op switch{
                     7=>Library.DisplayTitle(value!),
                     8=>Interlocked.Exchange(ref pending,null),
                     9=>Interlocked.Exchange(ref character,null),
                     11=>shell.SaveCharacter(value!),
+                    12=>removed.TryDequeue(out var path)?path:null,
                     _=>null
                 };
                 if(answer==null)return 0;

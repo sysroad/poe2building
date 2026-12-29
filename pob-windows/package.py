@@ -129,7 +129,7 @@ def build():
             for error in app.glob('*-failure.txt'):
                 print(error.read_text(encoding='utf-8'))
             raise
-        print('PASS x64 runtime, library, automatic DB install, editor window, hidden startup console, browser callback, Schannel, mock character list and campaign')
+        print('PASS x64 runtime, paired trash and rollback, automatic DB install, editor window, hidden startup console, browser callback, Schannel, mock character list and campaign')
 
 
 if __name__=='__main__':

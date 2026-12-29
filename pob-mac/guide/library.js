@@ -60,10 +60,13 @@ function card(row){
   open.onclick=()=>send('open',{id:row.id});
   const edit=node('button','정보 편집','edit');
   edit.onclick=()=>editInfo(row);
+  const trash=node('button','삭제','trash');
+  trash.setAttribute('aria-label',row.title+' 삭제');
+  trash.onclick=()=>confirmTrash(row);
   const bottom=node('div','','time');
   const caption=node('span',new Date(row.modified).toLocaleDateString('ko-KR'));
   caption.title=date.format(row.modified);
-  bottom.append(caption,edit,open);
+  bottom.append(caption,trash,edit,open);
   league.title=league.textContent;
   role.append(league);
   box.append(role,name,extra,stats,bottom);
@@ -89,11 +92,12 @@ function render(){
   $('#cards').replaceChildren(...rows.map(card));
 }
 window.renderCards=(cards,message,success)=>{
+  const previousCount=saved.length;
   saved=cards;
   choices(leagueFilter,cards.map(leagueName),name=>name);
   choices(jobFilter,cards.map(row=>row.base),label);
   updateAscendancies();
-  const dialog=$('dialog[open]');
+  const dialog=$('#import[open],#edit[open]');
   if(message && dialog){
     if(!success){
       dialog.querySelector('.error').textContent=message;
@@ -103,7 +107,7 @@ window.renderCards=(cards,message,success)=>{
     dialog.querySelector('form').reset();
   }
   if(message){
-    if(success&&dialog!==$('#edit'))clearFilters();
+    if(success&&(dialog===$('#import')||cards.length>previousCount))clearFilters();
     $('#toast').textContent=message;
     $('#toast').hidden=false;
     clearTimeout(timer);
@@ -111,6 +115,18 @@ window.renderCards=(cards,message,success)=>{
   }
   render();
 };
+function confirmTrash(row){
+  const dialog=$('#trash');
+  dialog.querySelector('strong').textContent=row.title;
+  dialog.querySelector('.target div').textContent=[row.folder,row.fileTitle+'.xml'].filter(Boolean).join(' / ');
+  dialog.querySelector('form').onsubmit=event=>{
+    event.preventDefault();
+    dialog.close();
+    send('trash',{id:row.id,modified:row.modified});
+  };
+  dialog.showModal();
+}
+$('#trash button[type=button]').onclick=()=>$('#trash').close();
 function editInfo(row){
   const dialog=$('#edit'),form=$('#edit form');
   $('#filename').textContent=[row.folder,row.fileTitle+'.xml'].filter(Boolean).join(' / ')+(row.editor?' · 편집 '+row.editor:'');
