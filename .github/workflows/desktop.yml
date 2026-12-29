@@ -137,16 +137,28 @@ jobs:
           set -euo pipefail
           api="repos/$GH_REPO"
           mkdir release
-          for file in package.json release/prepare.mjs release/0.0.1.md; do
+          for file in package.json release/prepare.mjs release/update-windows.py release/0.0.1.md; do
             gh api -H 'Accept: application/vnd.github.raw+json' "$api/contents/$file?ref=$GITHUB_SHA" > "$file"
           done
           source="$GITHUB_SHA"
           run="$GITHUB_RUN_ID"
+          mac_run=""
           if [[ "$MESSAGE" == *"Verified-run: "* ]]; then
             run=$(printf '%s\n' "$MESSAGE" | sed -n 's/^Verified-run: \([0-9][0-9]*\)$/\1/p')
             [[ "$run" =~ ^[0-9]+$ ]]
             gh api "$api/actions/runs/$run" > run.json
-            jq -e '.path == ".github/workflows/desktop.yml" and .event == "push" and .head_branch == "main" and .conclusion == "success"' run.json
+            jq -e '.path == ".github/workflows/desktop.yml" and .event == "push" and .head_branch == "main"' run.json
+            if [[ "$MESSAGE" == *"[repair windows]"* ]]; then
+              # Verify each package against the job that produced it. The Mac
+              # artifact must be identical to the one already published.
+              mac_run=$(printf '%s\n' "$MESSAGE" | sed -n 's/^Mac-run: \([0-9][0-9]*\)$/\1/p')
+              [[ "$mac_run" =~ ^[0-9]+$ ]]
+              gh api "$api/actions/runs/$mac_run" | jq -e '.path == ".github/workflows/desktop.yml" and .event == "push" and .head_branch == "main" and .conclusion == "success"'
+              gh api "$api/actions/runs/$mac_run/jobs" | jq -e 'any(.jobs[]; .name == "Apple Silicon" and .conclusion == "success")'
+              gh api "$api/actions/runs/$run/jobs" | jq -e 'any(.jobs[]; .name == "Windows x64" and .conclusion == "success")'
+            else
+              jq -e '.conclusion == "success"' run.json
+            fi
             source=$(jq -r .head_sha run.json)
             # Each tree SHA covers every file in that directory, recursively.
             for ref in "$source" "$GITHUB_SHA"; do
@@ -156,6 +168,7 @@ jobs:
             done
             cmp "$source.inputs" "$GITHUB_SHA.inputs"
           fi
+          echo "mac_run=${mac_run:-$run}" >> "$GITHUB_OUTPUT"
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "sha=$source" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
@@ -164,8 +177,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.mac_run }}
+          name: apple-silicon
+          path: uploads
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
           run-id: ${{ steps.source.outputs.run }}
-          merge-multiple: true
+          name: windows-x64
           path: uploads
       - name: Verify both packages and prepare the update feed
         run: |
@@ -177,7 +196,15 @@ jobs:
           unzip -tq PoE2-Builds-0.0.1-win-x64.zip
           test "$(wc -l < SHA256SUMS)" = 4
           test "$(unzip -Z1 PoE2-Builds-0.0.1-win-x64.zip | awk -F/ '$1=="src" && $2=="TreeData" {print $3}' | sort -u)" = 1_0
+          unzip -p PoE2-Builds-0.0.1-win-x64.zip src/i18n/tree-index.txt > ../windows-index
+          echo "e062cdb6641b9716cefee5241f378a59a5384a0d3cddd63d85a5f5cc6e829332  ../windows-index" | sha256sum -c -
+      - name: Repair Windows package on the existing release
+        if: contains(github.event.head_commit.message, '[repair windows]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/update-windows.py
       - name: Publish only after all five assets are uploaded
+        if: ${{ !contains(github.event.head_commit.message, '[repair windows]') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
