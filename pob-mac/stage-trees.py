@@ -18,8 +18,11 @@ def stage(repo, src, mac):
     index = []
     cleanup = []
     trees = set()
-    with subprocess.Popen(['git', 'archive', '--format=tar', REVISION, 'src/TreeData'],
-                          cwd=repo, stdout=subprocess.PIPE) as proc:
+    # Upstream uses text=auto. git archive can otherwise emit CRLF on Windows
+    # even with autocrlf disabled, unlike raw.githubusercontent.com.
+    command = ['git', '-c', 'core.autocrlf=false', '-c', 'core.eol=lf',
+               'archive', '--format=tar', REVISION, 'src/TreeData']
+    with subprocess.Popen(command, cwd=repo, stdout=subprocess.PIPE) as proc:
         with tarfile.open(fileobj=proc.stdout, mode='r|') as archive:
             for entry in archive:
                 if entry.isdir():
@@ -34,6 +37,9 @@ def stage(repo, src, mac):
                 if version == 'legion':
                     continue
                 if name == 'tree.lua':
+                    blob = subprocess.check_output(['git', 'cat-file', 'blob', f'{REVISION}:{entry.name}'], cwd=repo)
+                    if data != blob:
+                        raise ValueError('Tree differs from pinned upstream bytes: ' + version)
                     trees.add(version)
                 if version == LATEST:
                     (target / name).write_bytes(data)
@@ -48,7 +54,11 @@ def stage(repo, src, mac):
             raise RuntimeError('Could not read pinned TreeData from git')
     if trees != LEGACY | {LATEST}:
         raise ValueError('Missing tree data')
-    (src / 'i18n/tree-index.txt').write_bytes((REVISION+'\n'+''.join(index)).encode('ascii'))
+    records = (REVISION+'\n'+''.join(index)).encode('ascii')
+    # Pin the entire download list, including every texture, to this revision.
+    if hashlib.sha256(records).hexdigest() != 'e062cdb6641b9716cefee5241f378a59a5384a0d3cddd63d85a5f5cc6e829332':
+        raise ValueError('Unexpected legacy tree index')
+    (src / 'i18n/tree-index.txt').write_bytes(records)
     if mac:
         # The old launcher copied the entire runtime. Identify only exact matches
         # for one-time cleanup, without enumerating any user files at runtime.
