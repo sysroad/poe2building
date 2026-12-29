@@ -25,7 +25,8 @@ jobs:
       (!contains(github.event.head_commit.message, '[release v0.0.1]') ||
        !contains(github.event.head_commit.message, 'Verified-run: ')))
     name: Apple Silicon
-    runs-on: macos-26
+    # The alternate hosted image still builds and tests on Apple Silicon.
+    runs-on: ${{ contains(github.event.head_commit.message, '[macos-15]') && 'macos-15' || 'macos-26' }}
     timeout-minutes: 60
     env:
       PKG_CONFIG_PATH: ''
