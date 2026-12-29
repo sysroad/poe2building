@@ -1,0 +1,20 @@
+name: Remove obsolete preview references
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retire-previews.yml']
+permissions:
+  actions: write
+jobs:
+  retire:
+    if: github.repository == 'sysroad/poe2building'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove the remaining Actions link to the retired branch history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          target="repos/$GITHUB_REPOSITORY/actions/runs/52457458273"
+          test "$(gh api "$target" --jq .name)" = 'Retire superseded preview packages'
+          gh api --method DELETE "$target"
