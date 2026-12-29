@@ -55,7 +55,7 @@ static NSColor *ink(unsigned rgb){
     self.tabs=[NSMutableArray array];
     CGFloat x=157;
     for(NSArray *row in @[@[@"가이드",@"book",@"show:",@98],@[@"PoB 편집기",@"slider.horizontal.3",@"editor:",@125],
-        @[@"캐릭터 가져오기",@"person.crop.circle",@"character:",@139],@[@"보관함",@"rectangle.stack",@"library:",@100],@[@"정보 DB",@"externaldrive",@"choose:",@103],
+        @[@"캐릭터 가져오기",@"person.crop.circle",@"character:",@139],@[@"보관함",@"rectangle.stack",@"library:",@100],
         @[@"업데이트",@"arrow.triangle.2.circlepath",@"update:",@111]]){
         CGFloat w=[row[3] doubleValue];
         GuideTab *t=[[GuideTab alloc] initWithFrame:NSMakeRect(x,0,w,36)];

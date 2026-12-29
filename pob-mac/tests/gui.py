@@ -17,7 +17,7 @@ with log.open('w') as out:
     app=subprocess.Popen([exe],env=dict(os.environ,HOME=str(home),GUIDE_TEST_JS=str(script),NSUnbufferedIO='YES'),stdout=out,stderr=subprocess.STDOUT)
     try:
         import time
-        for _ in range(350):
+        for _ in range(600):
             if app.poll() is not None:break
             if 'WK TEST PASS source attribution' in log.read_text(errors='replace'):
                 break
@@ -26,6 +26,9 @@ with log.open('w') as out:
     except subprocess.TimeoutExpired:
         app.terminate()
         app.wait(8)
+installed=home/'Library/Application Support/PathOfBuilding-i18n-PoE2-KR/PoE2-Guide.sqlite'
+assert installed.read_bytes()==(base/'dist/PoE2-Guide.sqlite').read_bytes()
+print('PASS automatic first launch guide installation')
 lines=[s for s in log.read_text(errors='replace').splitlines() if 'WK TEST' in s or 'error' in s.lower()]
 print('\n'.join(lines)[-3100:])
 sys.exit(0 if sum('WK TEST PASS' in s for s in lines)>=19 and not any('TEST REJECT' in s or 'TEST ERROR' in s or 'SCRIPT ERROR' in s for s in lines) else 1)

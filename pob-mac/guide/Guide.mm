@@ -42,7 +42,7 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
 @property NSData *characterCommand;
 @property BuildLibrary *builds;
 @property NSDictionary *pending;
-@property BOOL busy,editorReady,openingDB,wantsGuide;
+@property BOOL busy,editorReady,openingDB,reportUpdate;
 @property NSUInteger scan;
 @property NSArray *lastCards;
 @property dispatch_queue_t libraryQueue;
@@ -62,8 +62,14 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
     if([url.host isEqual:@"local"] && ![path containsString:@".."]){
         if([path isEqual:@"/library.html"]||[path isEqual:@"/character.html"]||([ext isEqual:@"webp"]&&[path hasPrefix:@"/portraits/"]&&safeName(path.lastPathComponent))) data=[NSData dataWithContentsOfURL:[_resources URLByAppendingPathComponent:[path substringFromIndex:1]]];
         else if([path isEqual:@"/index.html"]){
-            NSString *html=[NSString stringWithContentsOfURL:[_resources URLByAppendingPathComponent:@"index.html"] encoding:NSUTF8StringEncoding error:nil];
-            data=[[html stringByReplacingOccurrencesOfString:@"__GUIDE_VERSION__" withString:_db.meta[@"version"]?:@""] dataUsingEncoding:NSUTF8StringEncoding];
+            if(!_db){
+                NSString *status=_openingDB||_busy?@"가이드 자료를 준비하고 있습니다.":@"가이드 자료를 받지 못했습니다. 인터넷 연결을 확인한 뒤 가이드를 다시 눌러 주세요.";
+                NSString *page=[NSString stringWithFormat:@"<!doctype html><meta charset=utf-8><style>body{background:#10141a;color:#e3bf7c;display:grid;place-items:center;min-height:90vh;font:17px system-ui}</style><p>%@</p>",status];
+                data=[page dataUsingEncoding:NSUTF8StringEncoding];
+            }else{
+                NSString *html=[NSString stringWithContentsOfURL:[_resources URLByAppendingPathComponent:@"index.html"] encoding:NSUTF8StringEncoding error:nil];
+                data=[[html stringByReplacingOccurrencesOfString:@"__GUIDE_VERSION__" withString:_db.meta[@"version"]?:@""] dataUsingEncoding:NSUTF8StringEncoding];
+            }
         }else if(([ext isEqual:@"js"]||[ext isEqual:@"css"])&&safeName(path.lastPathComponent))
             data=[NSData dataWithContentsOfURL:[_resources URLByAppendingPathComponent:path.lastPathComponent]];
         else if([path hasPrefix:@"/assets/"]||[path hasPrefix:@"/api/"])data=[_db data:path];
@@ -102,7 +108,7 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
     [_pob makeFirstResponder:_pob.contentView];
 }
 - (void)editor:(id)sender {
-    _wantsGuide=NO;_pending=@{@"editor":@YES};[self focusPoB:nil];
+    _pending=@{@"editor":@YES};[self focusPoB:nil];
 }
 - (void)character:(id)sender {
     [self display:2];
@@ -143,12 +149,17 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
     }
     [self importData:readBuild(panel.URL) title:panel.URL.URLByDeletingPathExtension.lastPathComponent];
 }
-- (void)fetch:(NSString *)file nearby:(NSURL *)nearby complete:(void (^)(NSData *))done{
+- (void)fetch:(NSString *)file complete:(void (^)(NSData *))done{
     if(!safeName(file)){done(nil);return;}
-    NSURL *source=[nearby URLByAppendingPathComponent:file];
-    if(source && [NSFileManager.defaultManager fileExistsAtPath:source.path]){
-        done([NSData dataWithContentsOfURL:source]);return;
-    }
+#ifdef POB_GUIDE_TEST
+    // The test bundle exercises first-time installation from an isolated release.
+    NSURL *source=[[self.side URLByDeletingLastPathComponent] URLByAppendingPathComponent:@"dist"];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+        NSData *data=[NSData dataWithContentsOfURL:[source URLByAppendingPathComponent:file]];
+        dispatch_async(dispatch_get_main_queue(),^{done(data);});
+    });
+    return;
+#endif
     NSURL *url=[NSURL URLWithString:[Releases stringByAppendingString:file]];
     NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:45];
     NSURLSessionConfiguration *config=NSURLSessionConfiguration.ephemeralSessionConfiguration;
@@ -204,17 +215,7 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
 }
 - (void)library:(id)sender{[self display:3];}
 - (void)show:(id)sender{
-    if(_openingDB){_pending=nil;_wantsGuide=YES;_bar.version.stringValue=@"정보 DB 확인 중…";return;}
-    if(!_db){
-        NSAlert *alert=[NSAlert new];
-        alert.messageText=@"가이드 정보 DB 설치";
-        alert.informativeText=@"공통 가이드를 보려면 PoE2-Guide.sqlite 파일을 선택하거나 GitHub에서 내려받으세요.";
-        [alert addButtonWithTitle:@"파일 선택"];[alert addButtonWithTitle:@"GitHub에서 받기"];[alert addButtonWithTitle:@"나중에"];
-        NSModalResponse result=[alert runModal];
-        if(result==NSAlertFirstButtonReturn)[self choose:nil];
-        if(result==NSAlertSecondButtonReturn)[self update:nil];
-        return;
-    }
+    if(!_db && !_openingDB && !_busy)[self checkUpdates];
     [self display:0];
 }
 - (WKWebView *)prepare:(NSInteger)index{
@@ -244,7 +245,7 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
 }
 - (void)display:(NSInteger)index{
     BOOL library=index==3,character=index==2;
-    _wantsGuide=NO;
+
     if(!_editorReady)_pending=nil;
     if(_web&&!_web.hidden&&_web==(character?_characterView:library?_libraryView:_guideView)){
         if(library)[self refreshCards:nil success:YES];
@@ -265,47 +266,53 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
     fprintf(stderr,"WK TEST shared=%d window=%s size=%.0f x %.0f bar=%.0f x %.0f\n",_web.window==_pob,NSStringFromClass(_pob.contentView.class).UTF8String,_web.frame.size.width,_web.frame.size.height,_bar.frame.size.width,_bar.frame.size.height);
 #endif
 }
-- (void)install:(NSURL *)url{
-    GuideDB *next=[GuideDB install:url current:_db directory:_home];
-    if(!next){confirm(@"정보 DB를 적용하지 못했습니다",@"파일 무결성과 패치 대상 버전을 확인하세요. 현재 DB는 그대로 유지됩니다.");return;}
-    _db=next;
-    [_guideView reload];[self show:nil];
+- (void)finishUpdate:(NSDictionary *)manifest next:(GuideDB *)next{
+    BOOL report=_reportUpdate;
+    _reportUpdate=NO;
+    _busy=NO;
+    if(next)_db=next;
+    [self updateVersion];
+    if(!_db||next)[_guideView reload];
+    if(next&&!_guideView)[self prepare:0];
+    if(!report)return;
+    if(!manifest){
+        confirm(@"업데이트를 완료하지 못했습니다",_db?@"기존 가이드를 유지합니다. 잠시 후 다시 시도해 주세요.":@"인터넷 연결과 GitHub 릴리스를 확인한 뒤 다시 시도해 주세요.");
+        return;
+    }
+    if([manifest[@"appVersion"] compare:AppVersion options:NSNumericSearch]==NSOrderedDescending){
+        if(confirm(@"새 앱 버전이 있습니다",manifest[@"appVersion"],@"릴리스 보기"))
+            [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/sysroad/poe2building/releases/latest"]];
+    }else confirm(next?@"가이드가 업데이트되었습니다":@"최신 버전입니다",_bar.version.stringValue);
 }
-- (void)manifest:(NSData *)bytes directory:(NSURL *)directory{
-    NSDictionary *manifest=json(bytes),*choice=ChooseRelease(manifest,_db);
-    if(!choice){confirm(@"업데이트 목록을 확인하지 못했습니다",@"GitHub 공개 릴리스 또는 로컬 updates.json 파일을 확인하세요.");return;}
-    NSString *text=[NSString stringWithFormat:@"앱  %@  →  %@\n정보 DB  %@  →  %@",AppVersion,manifest[@"appVersion"],_db.meta[@"version"]?:@"미설치",manifest[@"database"][@"version"]];
-    NSDictionary *file=choice[@"file"];
-    if([choice[@"app"] boolValue]&&confirm(@"새 앱 버전이 있습니다",text,@"릴리스 보기"))
-        [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/sysroad/poe2building/releases/latest"]];
-    if(!file){if(![choice[@"app"] boolValue])confirm(@"최신 버전입니다",text);return;}
-    NSString *name=file[@"file"];
-    text=[text stringByAppendingFormat:@"\n%@  ·  %@",[name hasSuffix:@".poe2patch"]?@"변경분 패치":@"전체 DB",[NSByteCountFormatter stringFromByteCount:[file[@"size"] longLongValue] countStyle:NSByteCountFormatterCountStyleFile]];
-    if(!confirm(@"정보 DB 업데이트",text,@"다운로드 및 적용"))return;
+- (void)checkUpdates{
+    if(_busy||_openingDB)return;
     _busy=YES;
-    [self fetch:name nearby:directory complete:^(NSData *data){
-        self.busy=NO;
-        NSURL *temp=[self.home URLByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathExtension:name.pathExtension]];
-        if(!data||![file[@"size"] isEqual:@(data.length)]||![SHA256(data) isEqual:file[@"sha256"]]||![data writeToURL:temp atomically:YES]){
-            confirm(@"업데이트 실패",@"다운로드한 파일을 확인할 수 없습니다.");return;
-        }
-        [self install:temp];[NSFileManager.defaultManager removeItemAtURL:temp error:nil];
+    [self updateVersion];
+    if(!_db)[_guideView reload];
+    [self fetch:@"updates.json" complete:^(NSData *bytes){
+        NSDictionary *manifest=bytes.length<=1024*1024?json(bytes):nil;
+        GuideDB *prior=self.db;
+        NSDictionary *choice=ChooseRelease(manifest,prior);
+        NSDictionary *file=choice[@"file"];
+        if(!file){[self finishUpdate:choice?manifest:nil next:nil];return;}
+        NSString *name=file[@"file"];
+        [self fetch:name complete:^(NSData *data){
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+                NSURL *temp=[self.home URLByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathExtension:name.pathExtension]];
+                GuideDB *next=nil;
+                if(data&&[file[@"size"] isEqual:@(data.length)]&&[SHA256(data) isEqual:file[@"sha256"]]&&[data writeToURL:temp atomically:YES]){
+                    next=[GuideDB install:temp current:prior directory:self.home expected:manifest[@"database"]];
+                    [NSFileManager.defaultManager removeItemAtURL:temp error:nil];
+                }
+                dispatch_async(dispatch_get_main_queue(),^{[self finishUpdate:next?manifest:nil next:next];});
+            });
+        }];
     }];
 }
-- (void)choose:(id)sender{
-    if(_busy)return;
-    NSOpenPanel *panel=NSOpenPanel.openPanel;
-    panel.message=@"정보 DB(.sqlite), 변경분(.poe2patch) 또는 업데이트 목록(updates.json)을 선택하세요.";
-    panel.canChooseDirectories=NO;panel.allowsMultipleSelection=NO;
-    if([panel runModal]!=NSModalResponseOK)return;
-    NSURL *url=panel.URL;
-    if([url.pathExtension isEqual:@"json"])[self manifest:[NSData dataWithContentsOfURL:url] directory:url.URLByDeletingLastPathComponent];
-    else [self install:url];
-}
 - (void)update:(id)sender{
-    if(_busy)return;
-    _busy=YES;
-    [self fetch:@"updates.json" nearby:nil complete:^(NSData *bytes){self.busy=NO;[self manifest:bytes directory:nil];}];
+    _reportUpdate=YES;
+    [self checkUpdates];
+    [self updateVersion];
 }
 - (void)about:(id)sender{
     NSAlert *notice=[NSAlert new];
@@ -355,8 +362,11 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
             self.openingDB=NO;
             if(!self.db)self.db=db;
             [self updateVersion];
-            if(self.wantsGuide)[self show:nil];
-            else if(self.db)[self prepare:0];
+            if(db){
+                if(self.guideView)[self.guideView reload];
+                else [self prepare:0];
+            }
+            [self checkUpdates];
         });
     });
     [self updateVersion];
@@ -367,7 +377,7 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
     NSMenu *menu=[[NSMenu alloc] initWithTitle:@"가이드"];
     NSMenuItem *parent=[[NSMenuItem alloc] initWithTitle:menu.title action:nil keyEquivalent:@""];
     parent.submenu=menu;[NSApp.mainMenu addItem:parent];
-    for(NSArray *row in @[@[@"가이드 열기",@"show:",@"g"],@[@"PoB 열기",@"editor:",@"p"],@[@"보관함 열기",@"library:",@"b"],@[@"정보 DB 또는 패치 열기…",@"choose:",@""],@[@"업데이트 확인…",@"update:",@""]]){
+    for(NSArray *row in @[@[@"가이드 열기",@"show:",@"g"],@[@"PoB 열기",@"editor:",@"p"],@[@"보관함 열기",@"library:",@"b"],@[@"업데이트 확인…",@"update:",@""]]){
         NSMenuItem *item=[menu addItemWithTitle:row[0] action:NSSelectorFromString(row[1]) keyEquivalent:row[2]];
         item.target=self;
     }
@@ -375,7 +385,8 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
     dispatch_async(dispatch_get_main_queue(),^{ [self prepare:2]; });
 }
 - (void)updateVersion{
-    _bar.version.stringValue=[NSString stringWithFormat:@"앱 %@   ·   DB %@",AppVersion,_db.meta[@"version"]?:@"미설치"];
+    NSString *state=_openingDB||(_busy&&!_db)?@"가이드 준비 중…":_busy&&_reportUpdate?@"업데이트 확인 중…":nil;
+    _bar.version.stringValue=state?:[NSString stringWithFormat:@"앱 %@   ·   가이드 %@",AppVersion,_db.meta[@"version"]?:@"오프라인"];
 }
 @end
 

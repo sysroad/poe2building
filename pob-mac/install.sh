@@ -31,7 +31,7 @@ node pack-ui.mjs "$res/Guide"
 cp guide/guide.lua guide/character.lua guide/editor.lua "$res/src/i18n/"
 if [[ ${1:-} == --test ]]; then
     cat tests/native.lua >> "$res/src/i18n/guide.lua"
-    ln -sfn "$base/dist/PoE2-Guide.sqlite" "$target/PoE2-Guide.sqlite"
+    if [[ -L "$target/PoE2-Guide.sqlite" ]]; then unlink "$target/PoE2-Guide.sqlite"; fi
 fi
 cp "$base/poeguide.dylib" "$app/Contents/MacOS/"
 sed -i '' 's/^dofile("entry.lua")$/dofile("entry.lua")\

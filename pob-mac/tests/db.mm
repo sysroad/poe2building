@@ -13,12 +13,13 @@ int main(int argc,char** argv){@autoreleasepool{
     assert([ChooseRelease(manifest,nil)[@"file"][@"file"] isEqual:DBName]);
     assert(!ChooseRelease(manifest,full)[@"file"]);
     assert(!ChooseRelease(@{},old));
-    GuideDB *prior=[GuideDB install:old.url current:nil directory:home];assert(prior);
-    assert(![GuideDB install:url(@"broken.poe2patch") current:prior directory:home]);
+    assert(![GuideDB install:old.url current:nil directory:home expected:manifest[@"database"]]);
+    GuideDB *prior=[GuideDB install:old.url current:nil directory:home expected:old.meta];assert(prior);
+    assert(![GuideDB install:url(@"broken.poe2patch") current:prior directory:home expected:manifest[@"database"]]);
     assert([[GuideDB open:prior.url verify:YES].meta isEqual:old.meta]);
-    GuideDB *next=[GuideDB install:url(patch) current:prior directory:home];
+    GuideDB *next=[GuideDB install:url(patch) current:prior directory:home expected:manifest[@"database"]];
     assert(next && [next.meta isEqual:full.meta]);
-    assert(![GuideDB install:url(patch) current:next directory:home]);
+    assert(![GuideDB install:url(patch) current:next directory:home expected:manifest[@"database"]]);
     assert([[next data:@"/api/guide/campaign"] isEqual:[full data:@"/api/guide/campaign"]]);
     assert([[next data:@"/assets/crest.svg"] isEqual:[full data:@"/assets/crest.svg"]]);
     assert(![next data:@"/removed"]);

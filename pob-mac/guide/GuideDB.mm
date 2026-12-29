@@ -140,7 +140,7 @@ bool applyRows(sqlite3 *db,sqlite3 *delta,NSDictionary *details){
     if(array)[bytes appendBytes:"]" length:1];
     return bytes;
 }
-+ (GuideDB *)install:(NSURL *)source current:(GuideDB *)current directory:(NSURL *)root{
++ (GuideDB *)install:(NSURL *)source current:(GuideDB *)current directory:(NSURL *)root expected:(NSDictionary *)expected{
     NSFileManager *fm=NSFileManager.defaultManager;
     NSURL *temp=[root URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
     NSURL *target=[root URLByAppendingPathComponent:DBName];
@@ -161,6 +161,8 @@ bool applyRows(sqlite3 *db,sqlite3 *delta,NSDictionary *details){
         sqlite3_close(db);sqlite3_close(delta);
     }
     GuideDB *test=ok?[GuideDB open:temp verify:YES]:nil;
+    if(expected && (![test.meta[@"content"] isEqual:expected[@"content"]] ||
+                    ![test.meta[@"version"] isEqual:expected[@"version"]]))test=nil;
     if(!test || rename(temp.fileSystemRepresentation,target.fileSystemRepresentation)!=0){
         [fm removeItemAtURL:temp error:nil];return nil;
     }

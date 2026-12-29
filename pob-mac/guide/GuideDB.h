@@ -8,7 +8,7 @@ static NSString *const AppVersion=@"0.0.1";
 @property(readonly) NSURL *url;
 + (instancetype)open:(NSURL *)url verify:(BOOL)verify;
 - (NSData *)data:(NSString *)path;
-+ (GuideDB *)install:(NSURL *)source current:(GuideDB *)current directory:(NSURL *)root;
++ (GuideDB *)install:(NSURL *)source current:(GuideDB *)current directory:(NSURL *)root expected:(NSDictionary *)expected;
 @end
 NSString *SHA256(NSData *data);
 BOOL ValidVersion(id value);
