@@ -1,0 +1,854 @@
+[
+  {
+    "act": 1,
+    "area": "오검 저택",
+    "name": "지오너 백작",
+    "final": true,
+    "source": "https://www.poe-vault.com/poe2/guides/act-1-boss-guide",
+    "video": {
+      "id": "PSUAyqV5TdQ",
+      "channel": "게임봇",
+      "start": 1730,
+      "edition": "얼리 액세스"
+    },
+    "pictures": [
+      {
+        "file": "geonor.png",
+        "label": "지오너 백작",
+        "credit": "PoE2 Wiki · Delta",
+        "source": "https://www.poe2wiki.net/wiki/File:Count_Geonor.png"
+      },
+      {
+        "file": "geonor-fog.jpg",
+        "label": "늑대의 돌진 전 안개가 둘러싼 구역",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Geonor,_the_Putrid_Wolf_fog_circle.jpg"
+      },
+      {
+        "file": "geonor-circle.jpg",
+        "label": "검 주위에 생기는 얼음 원",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Count_Geonor_Agnar_circle.jpg"
+      }
+    ],
+    "maps": [
+      "철의 성채",
+      "서쪽 수수께끼 석실"
+    ],
+    "group": "fortress",
+    "cues": [
+      [
+        "안개가 좁혀지고 목소리만 들림",
+        "안개 안쪽의 빈 원을 따라 움직이세요. 대사가 한 구절 끝날 때마다 옆으로 빠져 늑대의 돌진을 피합니다."
+      ],
+      [
+        "늑대가 사라지고 발밑에 붉은 원",
+        "착지 전에 원 밖으로 나가세요. 검을 치켜들면 연속으로 떨어지는 빛기둥 사이를 계속 이동합니다."
+      ]
+    ],
+    "window": "안개가 걷히고 착지를 확인한 뒤 옆에서 공격하세요. 얼어붙은 바닥은 뒤늦게 폭발합니다."
+  },
+  {
+    "act": 1,
+    "area": "프레이쏜",
+    "name": "연무 속의 왕",
+    "source": "https://www.poe-vault.com/poe2/guides/act-1-boss-guide",
+    "video": {
+      "id": "PSUAyqV5TdQ",
+      "channel": "게임봇",
+      "start": 1375,
+      "edition": "얼리 액세스"
+    },
+    "pictures": [
+      {
+        "file": "king-in-the-mists.jpg",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:The_King_in_the_Mists.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "캐릭터 주변 붉은 원",
+        "움직이면 속박되므로 안전한 바닥에서 잠시 멈춥니다."
+      ],
+      [
+        "캐릭터 주변 보라색 원",
+        "한자리에 서 있으면 속박됩니다. 피 웅덩이를 피해 계속 걸으세요."
+      ]
+    ],
+    "window": "표식이 끝나면 지속 피해를 주는 토템을 먼저 없애고 보스를 공격합니다."
+  },
+  {
+    "act": 1,
+    "area": "오검 마을",
+    "name": "사형 집행자",
+    "source": "https://www.poe-vault.com/poe2/guides/act-1-boss-guide",
+    "video": {
+      "id": "PSUAyqV5TdQ",
+      "channel": "게임봇",
+      "start": 1518,
+      "edition": "얼리 액세스"
+    },
+    "pictures": [
+      {
+        "file": "executioner.jpg",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:The_Executioner.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "도끼를 머리 위로 들고 붉게 충전",
+        "바로 뒤로 물러나면 직선 충격파에 맞습니다. 옆으로 크게 벗어나세요."
+      ],
+      [
+        "도끼를 들었다가 도약",
+        "착지 지점에서 옆으로 빠지며 다음 공격을 피할 공간을 남겨 둡니다."
+      ]
+    ],
+    "window": "내려찍은 직후 짧게 공격하고, 퇴로를 막는 용병을 먼저 정리하세요."
+  },
+  {
+    "act": 2,
+    "area": "드레드노트",
+    "name": "흉물 자만라",
+    "final": true,
+    "source": "https://www.poe-vault.com/poe2/guides/act-2-boss-guide",
+    "video": {
+      "id": "qtNBJ2_uXZI",
+      "channel": "게임봇",
+      "start": 2324,
+      "edition": "얼리 액세스"
+    },
+    "pictures": [
+      {
+        "file": "jamanra.jpg",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Jamanra,_the_Abomination.jpg"
+      }
+    ],
+    "maps": [
+      "구리의 성채"
+    ],
+    "group": "fortress",
+    "cues": [
+      [
+        "두 기둥 사이에 전기가 흐름",
+        "두 기둥을 잇는 선 바깥에서 크게 돌아 이동합니다."
+      ],
+      [
+        "모래 폭풍과 아살라의 방벽",
+        "아살라를 찾아 방벽이 폭풍을 막아 주는 쪽으로 들어갑니다. 폭풍이 걷힐 때까지 안에서 잔몹만 처리하세요."
+      ],
+      [
+        "전장이 바뀐 뒤 검에 번개가 모임",
+        "칼이 떨어질 때 옆으로 피하세요. 회오리와 관문 투사체를 피해 먼저 넓은 공간을 찾습니다."
+      ]
+    ],
+    "window": "폭풍이 끝난 직후나 내려찍기를 피한 직후가 긴 공격을 넣기 좋습니다."
+  },
+  {
+    "act": 2,
+    "area": "배반자의 통로",
+    "name": "배반자 발바라",
+    "source": "https://www.poe-vault.com/poe2/guides/act-2-boss-guide",
+    "video": {
+      "id": "qtNBJ2_uXZI",
+      "channel": "게임봇",
+      "start": 294,
+      "edition": "얼리 액세스"
+    },
+    "pictures": [
+      {
+        "file": "balbala.jpg",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Balbala,_the_Traitor.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "노란 동전 문양",
+        "방치하면 분신이 나옵니다. 접근해 발동시킨 뒤 바로 빠지세요."
+      ],
+      [
+        "사라지고 중앙에서 독이 퍼짐",
+        "전장 외곽을 따라 돌며 숨어 있는 발바라를 찾습니다. 드러나는 순간 내려찍기를 피하세요."
+      ]
+    ],
+    "window": "독이 걷힌 뒤 공격합니다. 날아간 단검이 다시 돌아오는 길을 비워 두세요."
+  },
+  {
+    "act": 2,
+    "area": "거신 석굴",
+    "name": "거상 잘마라트",
+    "source": "https://www.poe-vault.com/poe2/guides/act-2-boss-guide",
+    "video": {
+      "id": "qtNBJ2_uXZI",
+      "channel": "게임봇",
+      "start": 1693,
+      "edition": "얼리 액세스"
+    },
+    "pictures": [
+      {
+        "file": "zalmarath.jpg",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Zalmarath,_the_Colossus.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "중앙에 단검을 꽂고 광선을 모음",
+        "단검이 보스와 내 사이를 가리도록 숨습니다."
+      ],
+      [
+        "후반 중앙 광선이 세 갈래로 갈라짐",
+        "광선 사이 빈 곳을 따라 회전하며 폭발하는 소환수를 정리하세요."
+      ]
+    ],
+    "window": "광역 광선이 끝나면 팔 근처로 복귀하고, 손을 들어 올리면 다시 빠지세요."
+  },
+  {
+    "act": 3,
+    "area": "검은 방",
+    "name": "왕실 마석학자 도리아니",
+    "final": true,
+    "source": "https://www.poe-vault.com/poe2/guides/act-3-boss-guide",
+    "video": {
+      "id": "ea1XoTHcJu0",
+      "channel": "게임봇",
+      "start": 1296,
+      "edition": "얼리 액세스"
+    },
+    "pictures": [
+      {
+        "file": "doryani.jpg",
+        "label": "도리아니",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Doryani,_Royal_Thaumaturge.jpg"
+      },
+      {
+        "file": "doryanis-triumph.png",
+        "label": "기계 형태 · 도리아니의 승리",
+        "credit": "PoE2 Wiki · ODINGaming",
+        "source": "https://www.poe2wiki.net/wiki/File:DoryanisTriumph.png"
+      }
+    ],
+    "maps": [
+      "돌의 성채",
+      "동쪽 수수께끼 석실"
+    ],
+    "group": "fortress",
+    "cues": [
+      [
+        "전방에 붉은 수정이 깔림",
+        "광선이 수정을 맞히면 갈라집니다. 보스 측면으로 도세요."
+      ],
+      [
+        "기계가 팔을 땅에 꽂음",
+        "커지는 화염 폭발 밖으로 이동합니다."
+      ],
+      [
+        "도리아니의 승리 등에서 회전 광선",
+        "기계 가까이에서 빔 사이의 빈 부채꼴을 따라 회전합니다. 뒤로 멀어지면 같은 각도를 돌 때 더 먼 거리를 뛰게 됩니다."
+      ]
+    ],
+    "window": "회전이 끝나거나 팔을 뽑는 동안 공격합니다. 바닥에 새 표시가 뜨면 이동이 먼저입니다."
+  },
+  {
+    "act": 3,
+    "area": "우트자알",
+    "name": "바이퍼 나푸앗지",
+    "source": "https://www.poe-vault.com/poe2/guides/act-3-boss-guide",
+    "maps": [
+      "장터",
+      "바알 도시"
+    ],
+    "video": {
+      "id": "ea1XoTHcJu0",
+      "channel": "게임봇",
+      "start": 1151,
+      "edition": "얼리 액세스"
+    },
+    "pictures": [
+      {
+        "file": "napuatzi.jpg",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Viper_Napuatzi.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "창에 독이 모이고 앞으로 찌름",
+        "두 갈래로 뻗는 뱀과 후퇴하며 남기는 독 웅덩이를 피합니다."
+      ],
+      [
+        "공중에 떠서 병사들의 창이 빛남",
+        "보스가 무적입니다. 빛나지 않은 줄로 이동하고 마지막 창의 물결이 오면 물결 쪽으로 굴러 통과합니다."
+      ]
+    ],
+    "window": "병사가 전진해 전장이 좁아집니다. 보스가 착지한 뒤 중앙 쪽 퇴로를 남기고 공격하세요."
+  },
+  {
+    "act": 3,
+    "area": "녹아내린 금고실",
+    "name": "제련 장인 메크툴",
+    "source": "https://www.poe-vault.com/poe2/guides/act-3-boss-guide",
+    "video": {
+      "id": "ea1XoTHcJu0",
+      "channel": "게임봇",
+      "start": 794,
+      "edition": "얼리 액세스"
+    },
+    "pictures": [
+      {
+        "file": "mektul.jpg",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Mektul,_the_Forgemaster.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "뒤쪽에서 용암이 밀려옴",
+        "처음부터 통로 끝까지 달리지 말고 용암이 가까워질 때마다 조금씩 물러납니다."
+      ],
+      [
+        "손을 망치로 바꾸고 높이 치켜듦",
+        "직선 균열을 옆으로 피하고 남은 돌기와 거리를 두세요. 함성에 터질 수 있습니다."
+      ]
+    ],
+    "window": "큰 타격을 피한 직후 집중 공격합니다. 길이 용암에 잠기기 전에 끝내야 합니다."
+  },
+  {
+    "act": 3,
+    "area": "오물의 정점",
+    "name": "오물의 여왕",
+    "source": "https://www.poe-vault.com/poe2/guides/act-3-boss-guide",
+    "maps": [
+      "재의 땅"
+    ],
+    "video": {
+      "id": "ea1XoTHcJu0",
+      "channel": "게임봇",
+      "start": 939,
+      "edition": "얼리 액세스"
+    },
+    "pictures": [
+      {
+        "file": "queen-of-filth.jpg",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:The_Queen_of_Filth.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "발을 구르며 저주 원 생성",
+        "원 밖으로 빠지고 정면 구르기 경로를 비웁니다."
+      ],
+      [
+        "망치를 짚고 몸을 넘김",
+        "착지한 자리에 독 웅덩이가 남습니다. 그 자리에 다시 들어가지 마세요."
+      ]
+    ],
+    "window": "착지 뒤 옆에서 공격하고 버섯과 잔몹이 퇴로를 막으면 먼저 치웁니다."
+  },
+  {
+    "act": 4,
+    "area": "부족의 심장부",
+    "name": "타바카이",
+    "final": true,
+    "source": "https://www.poe-vault.com/poe2/guides/act-4-boss-guide",
+    "video": {
+      "id": "4bE-knd74vA",
+      "channel": "엘티알로나",
+      "start": 1089,
+      "edition": "0.3"
+    },
+    "pictures": [
+      {
+        "file": "tavakai.jpg",
+        "label": "타바카이",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Tavakai,_the_Chieftain.jpg"
+      },
+      {
+        "file": "tavakai-consumed.jpg",
+        "label": "변신한 타바카이",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Tavakai,_the_Consumed.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "갈고리를 던지거나 분신을 남기고 도약",
+        "갈고리는 옆으로 피합니다. 도약 때는 착지 지점과 폭발할 비취 분신 양쪽에서 떨어지세요."
+      ],
+      [
+        "두 무기를 동시에 땅에 꽂음",
+        "큰 폭발이 일어납니다. 거리를 벌리고 토템에 따른 바닥 효과를 확인하세요."
+      ],
+      [
+        "후반 지면에 가시가 남음",
+        "가시에 붙으면 폭발합니다. 연속 공격과 마지막 도약까지 피할 길을 남겨 두세요."
+      ]
+    ],
+    "window": "연속 공격의 마지막 착지 후에만 길게 공격하고, 추적 중에는 한곳에 서지 마세요."
+  },
+  {
+    "act": 4,
+    "name": "죽음의 노래 디아모라",
+    "source": "https://www.poe-vault.com/poe2/guides/act-4-boss-guide",
+    "maps": [
+      "절벽길"
+    ],
+    "video": {
+      "id": "4bE-knd74vA",
+      "channel": "엘티알로나",
+      "start": 138,
+      "edition": "0.3"
+    },
+    "pictures": [
+      {
+        "file": "diamora.jpg",
+        "label": "디아모라",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Diamora,_Song_of_Death.jpg"
+      },
+      {
+        "file": "diamora-fish.jpg",
+        "label": "물고기 형태의 디아모라",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Diamora_fish_form.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "양옆에서 해일이 밀려옴",
+        "두 물결이 겹치기 전에 가까운 한쪽을 향해 굴러 빠져나갑니다."
+      ],
+      [
+        "팔을 들어 물기둥을 부름",
+        "발밑을 세 번 노립니다. 고리 모양의 길을 따라 계속 이동하세요."
+      ]
+    ],
+    "window": "세 번째 물기둥이 올라온 뒤 멈추고, 잠수하면 다시 횡이동합니다."
+  },
+  {
+    "act": 4,
+    "name": "하얀 야마",
+    "source": "https://www.poe-vault.com/poe2/guides/act-4-boss-guide",
+    "maps": [
+      "낙수혈",
+      "오솔길"
+    ],
+    "video": {
+      "id": "4bE-knd74vA",
+      "channel": "엘티알로나",
+      "start": 576,
+      "edition": "0.3"
+    },
+    "pictures": [
+      {
+        "file": "yama.jpg",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · Vinifera7",
+        "source": "https://www.poe2wiki.net/wiki/File:Yama_the_White.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "바닥 문양이 폭발",
+        "폭발 후에도 카오스 피해 지대가 남습니다. 다음 기둥으로 갈 길을 확보하세요."
+      ],
+      [
+        "기둥 위에 분신이 나타남",
+        "기둥 가까이 지나가며 본체를 찾고, 내려찍기를 피한 후 다음 기둥으로 이동합니다."
+      ]
+    ],
+    "window": "본체가 내려온 뒤 공격하세요. 정면 부채꼴을 뿌릴 때는 등 쪽으로 돕니다."
+  },
+  {
+    "act": 5,
+    "name": "루메리우스",
+    "final": true,
+    "source": "https://pathofexile.gg/path-of-exile-2-act-5-walkthrough/",
+    "video": {
+      "id": "Y-jzNmbku2A",
+      "channel": "없는게 없대희",
+      "edition": "1.0"
+    },
+    "pictures": [
+      {
+        "file": "lumerius.png",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · ODINGaming",
+        "source": "https://www.poe2wiki.net/wiki/File:LumeriusTheSaviour.png"
+      }
+    ],
+    "cues": [
+      [
+        "1단계에서 원이 안으로 좁혀짐",
+        "찌그러지는 고리의 경계를 하나씩 통과하세요. 한 번 피하고 바로 멈추면 다음 고리에 맞을 수 있습니다."
+      ],
+      [
+        "2단계 3연속 내려찍기",
+        "1.0.0c에서 추적이 약해졌습니다. 첫 타를 옆으로 피하고 세 번째 타격까지 이동할 여유를 남깁니다."
+      ],
+      [
+        "부채꼴 화염과 광선 예고",
+        "가장자리에서 막히지 않게 중앙 가까이에서 빈 각도를 보고 이동하세요."
+      ]
+    ],
+    "window": "마지막 내려찍기가 끝나거나 부채꼴이 사라진 뒤 공격합니다. 포격 표시가 남아 있으면 더 이동하세요."
+  },
+  {
+    "act": 5,
+    "area": "쾌락의 굴",
+    "name": "흥행사 아르만도",
+    "source": "https://pathofexile.gg/path-of-exile-2-act-5-walkthrough/",
+    "video": {
+      "id": "4gL8Aaib_mg",
+      "channel": "WoW Quests",
+      "label": "위치와 보스 전투",
+      "edition": "1.0"
+    },
+    "pictures": [
+      {
+        "file": "armando-the-showman.webp",
+        "label": "게임 모델",
+        "credit": "Gaming with DaOpa",
+        "source": "https://gamingwithdaopa.ellatha.com/poe2/wiki/bosses/armando-the-showman/"
+      }
+    ],
+    "cues": [
+      [
+        "연기와 분신이 시야를 가림",
+        "분신을 쫓지 말고 중앙 쪽으로 이동할 공간을 확보합니다."
+      ],
+      [
+        "집중 조명 원이 생김",
+        "원 안에 큰 화염 타격이 들어옵니다. 빛 바깥으로 빠지세요."
+      ]
+    ],
+    "window": "조명 공격이 끝나고 본체를 다시 찾으면 공격합니다."
+  },
+  {
+    "act": 5,
+    "area": "역병 걸린 지하실",
+    "name": "역병의 심장",
+    "source": "https://pathofexile.gg/path-of-exile-2-act-5-walkthrough/",
+    "video": {
+      "id": "tFiMBw7XjRo",
+      "channel": "WoW Quests",
+      "label": "위치와 보스 전투",
+      "edition": "1.0"
+    },
+    "pictures": [
+      {
+        "file": "heart-of-the-blight.webp",
+        "label": "게임 모델",
+        "credit": "Gaming with DaOpa",
+        "source": "https://gamingwithdaopa.ellatha.com/poe2/wiki/bosses/heart-of-the-blight/"
+      }
+    ],
+    "cues": [
+      [
+        "심장 주변에 증원과 수비 보스 등장",
+        "심장 주위에 붙어 있지 말고 먼저 주변 몬스터와 수비 보스를 처리합니다."
+      ]
+    ],
+    "window": "수비대가 정리되면 심장을 파괴하고 젬껍질 해골을 사용해 정신력 40을 받습니다."
+  },
+  {
+    "act": 6,
+    "area": "악몽의 연결부",
+    "name": "짐승",
+    "final": true,
+    "source": "https://begchi.com/35125",
+    "video": {
+      "id": "ZzUhBwsNtjM",
+      "channel": "Eldritch 4K Retro Games",
+      "edition": "1.0"
+    },
+    "pictures": [
+      {
+        "file": "beast.png",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · ODINGaming",
+        "source": "https://www.poe2wiki.net/wiki/File:TheBeast.png"
+      }
+    ],
+    "cues": [
+      [
+        "1단계 심장 광선과 붉은 바닥",
+        "직사각형의 짧은 변으로 빠져나오고 발밑 폭발이 사라질 때까지 움직입니다."
+      ],
+      [
+        "2단계 뼈 가시와 원소 광선",
+        "바닥의 가시 범위를 벗어나면서 광선과 구체의 진행 방향을 가로질러 이동하세요."
+      ],
+      [
+        "3단계 잠복·도약과 살덩이 벽",
+        "잠복하면 계속 이동하고 착지를 피합니다. 벽이 길을 막기 전에 넓은 쪽으로 빠져 솟은 기둥과 거리를 두세요."
+      ]
+    ],
+    "window": "1.0.0c에서 2·3단계 난이도가 올랐습니다. 핫픽스 4부터 단계 전환 때 플라스크 충전을 받습니다. 착지 후 기둥 폭발까지 지나간 다음 가까이 붙으세요."
+  },
+  {
+    "act": 6,
+    "area": "오리아나의 꿈",
+    "name": "분열된 자 오리아나",
+    "source": "https://www.poe2forge.com/guides/path-of-exile-2-act-6-walkthrough/",
+    "video": {
+      "id": "uCf21Fx9lcg",
+      "channel": "WoW Quests",
+      "label": "위치와 보스 전투",
+      "edition": "1.0"
+    },
+    "pictures": [
+      {
+        "file": "oriana-the-fractured.webp",
+        "label": "게임 모델",
+        "credit": "Gaming with DaOpa",
+        "source": "https://gamingwithdaopa.ellatha.com/poe2/wiki/bosses/oriana-the-fractured/"
+      }
+    ],
+    "cues": [
+      [
+        "하얀 칼날 빛과 보라색 유리 파편",
+        "공격이 겹치는 중앙을 벗어나 빈 바닥을 확인합니다."
+      ],
+      [
+        "눈을 감으라는 긴 대사",
+        "큰 타격 직전입니다. 긴 시전을 멈추고 구르기를 남겨 둡니다."
+      ]
+    ],
+    "window": "큰 공격이 지나간 직후에만 길게 공격하세요. 처치 보상으로 무기 세트 패시브 2점을 챙깁니다."
+  },
+  {
+    "maps": [
+      "성스러운 저수지"
+    ],
+    "group": "deadly",
+    "name": "칼날의 주권자 자미르",
+    "source": "https://conquestcapped.com/guides/path-of-exile-2/anomaly-maps/",
+    "video": {
+      "id": "2cH9u8f82Ew",
+      "channel": "Sii Pikki Gaming",
+      "edition": "이전 리그"
+    },
+    "pictures": [
+      {
+        "file": "zahmir-the-blade-sovereign.webp",
+        "label": "게임 모델",
+        "credit": "Gaming with DaOpa",
+        "source": "https://gamingwithdaopa.ellatha.com/poe2/wiki/bosses/zahmir-the-blade-sovereign/"
+      }
+    ],
+    "cues": [
+      [
+        "분신 다섯이 별 모양으로 섬",
+        "별 안쪽을 비우고 분신 하나의 등 뒤에 서세요."
+      ],
+      [
+        "모래 원과 지연 참격",
+        "원 밖으로 빠지고 2단계에는 실제 궤적이 바뀔 때까지 구르기를 아끼세요."
+      ]
+    ],
+    "window": "빠른 돌진이 두 번 들어올 수 있습니다. 두 번째 경로까지 비운 뒤 반격합니다."
+  },
+  {
+    "maps": [
+      "방치된 저택"
+    ],
+    "group": "deadly",
+    "name": "발로크와 아벨린",
+    "source": "https://conquestcapped.com/guides/path-of-exile-2/anomaly-maps/",
+    "video": {
+      "id": "ixwTrXFivcE",
+      "channel": "Serega MoST",
+      "edition": "이전 리그"
+    },
+    "pictures": [
+      {
+        "file": "varloch-the-ashen-lord.webp",
+        "label": "발로크 · 게임 모델",
+        "credit": "Gaming with DaOpa",
+        "source": "https://gamingwithdaopa.ellatha.com/poe2/wiki/bosses/varloch-the-ashen-lord/"
+      },
+      {
+        "file": "avelyne-the-withered-rose.webp",
+        "label": "아벨린 · 게임 모델",
+        "credit": "Gaming with DaOpa",
+        "source": "https://gamingwithdaopa.ellatha.com/poe2/wiki/bosses/avelyne-the-withered-rose/"
+      }
+    ],
+    "cues": [
+      [
+        "뼈 벽에 갇히고 기둥이 생김",
+        "벽부터 부수고 기둥이 떨어질 자리에서 벗어납니다."
+      ],
+      [
+        "발로크가 발을 구르고 피 가시가 일렬로 솟음",
+        "가시 선 밖으로 움직이세요. 연속 베기를 시작하면 거리를 벌립니다."
+      ]
+    ],
+    "window": "둘을 떨어뜨려 아벨린을 먼저 노립니다. 발로크가 빨라지기 전 한 명을 정리하는 것이 목표입니다."
+  },
+  {
+    "maps": [
+      "봉인된 금고실"
+    ],
+    "group": "deadly",
+    "name": "잇자라와 마즈틀리",
+    "source": "https://conquestcapped.com/guides/path-of-exile-2/anomaly-maps/",
+    "video": {
+      "id": "vut37ptp61M",
+      "channel": "Seungho’s Archive",
+      "label": "봉인된 금고실 공략",
+      "edition": "0.5"
+    },
+    "pictures": [
+      {
+        "file": "ytzara-blood-oracle.webp",
+        "label": "잇자라 · 게임 모델",
+        "credit": "Gaming with DaOpa",
+        "source": "https://gamingwithdaopa.ellatha.com/poe2/wiki/bosses/ytzara-blood-oracle/"
+      },
+      {
+        "file": "maztli-flesh-shaper.webp",
+        "label": "마즈틀리 · 게임 모델",
+        "credit": "Gaming with DaOpa",
+        "source": "https://gamingwithdaopa.ellatha.com/poe2/wiki/bosses/maztli-flesh-shaper/"
+      }
+    ],
+    "cues": [
+      [
+        "기계에서 붉은 광선이 발사됨",
+        "기계와 거리를 두고 직선 궤도를 옆으로 피합니다. 붉은 웅덩이도 즉시 벗어나세요."
+      ],
+      [
+        "둘이 자리를 맞바꿈",
+        "바뀐 위치를 확인하고 잇자라의 돌진을 측면으로 피합니다."
+      ]
+    ],
+    "window": "마즈틀리가 생명력을 빨아들이며 멈춰 있는 동안 화력을 집중하세요."
+  },
+  {
+    "maps": [
+      "비취 군도"
+    ],
+    "group": "deadly",
+    "name": "마노키",
+    "source": "https://conquestcapped.com/guides/path-of-exile-2/anomaly-maps/",
+    "video": {
+      "id": "XWcojd8Jd9s",
+      "channel": "неизвестный геймер",
+      "label": "비취 군도 공략",
+      "edition": "0.5"
+    },
+    "pictures": [
+      {
+        "file": "manoki-the-chosen.webp",
+        "label": "게임 모델",
+        "credit": "Gaming with DaOpa",
+        "source": "https://gamingwithdaopa.ellatha.com/poe2/wiki/bosses/manoki-the-chosen/"
+      }
+    ],
+    "cues": [
+      [
+        "비취 석상을 남기고 도약",
+        "착지와 석상 폭발 위치를 동시에 피하세요."
+      ],
+      [
+        "후반 몸을 굽히고 포효",
+        "빛나는 대각선 가시에서 벗어납니다. 근처 가시까지 밟지 않게 넓은 곳을 찾으세요."
+      ]
+    ],
+    "window": "추적 연타 도중 거리가 벌어져도 마지막 도약이 남습니다. 착지한 뒤 공격하세요."
+  },
+  {
+    "maps": [
+      "불타는 거석"
+    ],
+    "group": "fortress",
+    "name": "재의 중재자",
+    "source": "https://mobalytics.gg/poe-2/guides/arbiter-of-ash",
+    "video": {
+      "id": "Rb5uMOCwm8Q",
+      "channel": "포이사",
+      "start": 34,
+      "label": "보스 패턴 공략",
+      "edition": "이전 리그"
+    },
+    "pictures": [
+      {
+        "file": "arbiter-of-ash.png",
+        "label": "전투 화면",
+        "credit": "PoE2 Wiki · Blvcksvn",
+        "source": "https://www.poe2wiki.net/wiki/File:The_Arbiter_of_Ash.png"
+      }
+    ],
+    "cues": [
+      [
+        "작은 불덩이와 주변의 불 고리",
+        "바깥이 폭발합니다. 고리 안으로 들어가 다음 공격도 피할 수 있게 자리를 잡습니다."
+      ],
+      [
+        "검은 불씨와 하늘색 냉기 구체",
+        "진행 경로가 안전할 때 두 구체를 모두 밟아 없애세요. 하나만 처리하면 바닥 효과가 남습니다."
+      ]
+    ],
+    "window": "안전 고리 안에서도 보스는 공격합니다. 발사체가 지난 뒤 짧게 공격하고 다음 고리를 찾으세요."
+  },
+  {
+    "maps": [
+      "기원의 탑"
+    ],
+    "group": "fortress",
+    "name": "신성의 중재자",
+    "source": "https://ninthskygames.com/en/poe2/guides/poe2-arbiter-of-divinity-guide",
+    "video": {
+      "id": "AHohho2B6rU",
+      "channel": "김반코",
+      "start": 900,
+      "edition": "0.5"
+    },
+    "pictures": [
+      {
+        "file": "the-arbiter-of-divinity.webp",
+        "label": "게임 모델",
+        "credit": "Gaming with DaOpa",
+        "source": "https://gamingwithdaopa.ellatha.com/poe2/wiki/bosses/the-arbiter-of-divinity/"
+      },
+      {
+        "file": "arbiter-of-divinity-art.jpg",
+        "label": "신성의 중재자 · 공식 일러스트",
+        "credit": "PoE2 Wiki · Blvcksvn",
+        "source": "https://www.poe2wiki.net/wiki/File:The_Arbiter_of_Divinity_key_art.jpg"
+      }
+    ],
+    "cues": [
+      [
+        "1단계 공중에서 급강하",
+        "착지 뒤 직선 돌진까지 옆으로 피하고 창이 남긴 번개 바닥을 벗어납니다."
+      ],
+      [
+        "2단계 분신이 피해를 받지 않음",
+        "주변에 생성된 신성한 힘(Divine Power)을 얻어 분신을 공격할 수 있게 합니다."
+      ],
+      [
+        "번개 원이 바닥을 덮음",
+        "원 사이 빈 곳으로 움직이고 점멸 착지마다 안전한 방향을 다시 확인하세요."
+      ]
+    ],
+    "window": "분신을 정리한 뒤 본체에 집중하세요. 바닥 경고가 겹치면 공격을 끊습니다."
+  }
+]

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PoB 보관함</title>
+<link rel="stylesheet" href="library.css">
+<script type="module" src="library.js"></script>
+<main>
+  <header>
+    <h1>PoB 보관함</h1>
+    <button id="file">XML 파일 가져오기</button>
+    <button id="paste">PoB 코드 붙여넣기</button>
+    <button class="gold" id="create">＋ 새 빌드</button>
+  </header>
+  <section id="tools" aria-label="보관함 도구">
+    <div role="status">빌드 <strong id="count">0</strong>개</div>
+    <input type="search" id="search" placeholder="이름, 직업, 리그, 스킬 검색" aria-label="보관함 검색">
+    <select id="order" aria-label="정렬"><option value="modified">최근 저장순</option><option value="title">이름순</option><option value="level">레벨순</option></select>
+    <button id="refresh" aria-label="보관함 새로고침" title="보관함 새로고침">↻</button>
+  </section>
+  <section id="filters" aria-label="빌드 필터">
+    <select id="league" aria-label="리그"><option value="">전체 리그</option></select>
+    <select id="job" aria-label="직업"><option value="">전체 직업</option></select>
+    <select id="ascendancy" aria-label="전직"><option value="">전체 전직</option></select>
+    <button id="reset" disabled>필터 초기화</button>
+  </section>
+  <div id="cards"></div>
+  <section id="empty" hidden>
+    <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <rect x="5" y="20" width="46" height="30" rx="5"/><path d="M10 15h36M16 10h24M28 26l7 9-7 9-7-9zM5 35h16m14 0h16"/>
+    </svg>
+    <h2>아직 저장한 빌드가 없습니다</h2>
+    <p>외부 PoB 코드를 붙여넣거나 XML 파일을 가져오세요.<br>편집기에서 저장한 빌드도 여기에 표시됩니다.</p>
+    <button id="first">새 빌드 만들기</button>
+  </section>
+  <p id="none" hidden>조건에 맞는 빌드가 없습니다. <button id="show-all">전체 보기</button></p>
+</main>
+<dialog id="import">
+  <form>
+    <h2>PoB 코드로 저장</h2>
+    <label>빌드 이름<input id="title" maxlength="100" placeholder="비워 두면 직업과 레벨로 저장합니다"></label>
+    <label>PoE 2 빌드 코드<textarea required maxlength="2000000" rows="7" spellcheck="false" placeholder="PoB에서 내보낸 코드를 붙여넣으세요"></textarea></label>
+    <p class="error" role="alert"></p>
+    <footer><button type="button" id="cancel">취소</button><button class="gold">보관함에 저장</button></footer>
+  </form>
+</dialog>
+<dialog id="edit">
+  <form>
+    <h2>카드 정보 편집</h2>
+    <p id="filename"></p>
+    <label>표시 이름<input name="title" maxlength="100" required></label>
+    <div class="pair">
+      <label>리그<input name="league" maxlength="90" placeholder="리그 미지정"></label>
+      <label>주력 스킬<input name="skill" maxlength="120"></label>
+    </div>
+    <div class="pair">
+      <label>작성자<input name="creator" maxlength="100"></label>
+      <label>편집자<input name="editor" maxlength="100"></label>
+    </div>
+    <label>출처 링크<a id="visit" target="_blank" rel="noopener noreferrer" hidden>원문 열기 ↗</a>
+      <input name="source" type="url" maxlength="2048" placeholder="https://" pattern="https://.+"></label>
+    <label>메모<textarea name="note" rows="4" maxlength="5000"></textarea></label>
+    <p class="error" role="alert"></p>
+    <footer><button type="button" id="discard">취소</button><button class="gold">저장</button></footer>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</html>

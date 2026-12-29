@@ -1,0 +1,26 @@
+node_modules/
+.DS_Store
+.env
+.env.*
+storage/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.bundle
+*.pem
+*.key
+*.log
+*.zip
+*.gz
+archive-*/
+
+# Local profiles and build products
+*.pobinfo
+*.dmg
+*.poe2patch
+*.app/
+*.p12
+*.mobileprovision
+Settings.xml
+Builds/

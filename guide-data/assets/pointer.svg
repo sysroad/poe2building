@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2=".4" y2="1">
+      <stop stop-color="#fffdf5"/><stop offset=".53" stop-color="#f6e9c9"/>
+      <stop offset=".7" stop-color="#bdad89"/><stop offset="1" stop-color="#ffefc1"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".4" y2="1">
+      <stop stop-color="#e9e6e4"/><stop offset=".56" stop-color="#89949e"/>
+      <stop offset=".87" stop-color="#35414b"/><stop offset="1" stop-color="#151920"/>
+    </linearGradient>
+    <linearGradient id="brass" x2="0" y2="1">
+      <stop stop-color="#6f4421"/><stop offset=".35" stop-color="#ffe6aa"/>
+      <stop offset=".65" stop-color="#bb8750"/><stop offset="1" stop-color="#533318"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(2 2) rotate(-31)" stroke-linejoin="round">
+    <path d="M0 0 9 23 3 20 2 23 2.6 26 0 31 -2.6 26 -2 23 -3 20 -9 23Z"
+      fill="#211b18" stroke="#08090c" stroke-width="2.6" paint-order="stroke"/>
+    <path fill="url(#edge)" d="M0 0 9 23 0 16 -9 23Z"/>
+    <path fill="url(#steel)" d="M0 2 7.6 21 0 15Z"/>
+    <path fill="#fff" d="M0 0 0 15 -1.5 14Z"/>
+    <path fill="#625039" d="M0 7 3.5 17.5 0 15 -3.5 17.5Z"/>
+    <path fill="#211d1b" d="M0 10 2.2 17 0 15 -2.2 17Z"/>
+    <path fill="url(#brass)" d="M0 13 4 18 8 22 3 20 1.3 23 2.4 25.5 0 30.6 -2.4 25.5 -1.3 23 -3 20 -8 22 -4 18Z"/>
+    <path d="M0 15 3.4 19 0 23 -3.4 19Z" fill="#3a1517" stroke="#fadd9c" stroke-width=".85"/>
+    <path fill="#ac3931" d="M0 16 2.2 19 0 21.6 -2.2 19Z"/>
+    <path fill="#ffdfbd" d="M0 16 0 19 -2.2 19Z"/>
+    <path fill="#3f2c23" d="M0 23.5 1.4 26 0 29Z"/>
+  </g>
+</svg>

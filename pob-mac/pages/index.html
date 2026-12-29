@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c0f13">
+  <title>POE2 Beginner’s Guide</title>
+  <link rel="icon" href="./assets/crest.svg">
+  <link rel="preload" href="./assets/fonts/PretendardVariable.woff2" as="font" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <!-- module paths -->
+  <script type="module" src="./app.js"></script>
+  <script type="module" src="./pointer.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="./" aria-label="POE2 Beginner’s Guide 홈"><img src="./assets/crest.svg" alt=""><span>POE2 <b>Beginner’s Guide</b></span></a>
+      <nav id="site-nav" aria-label="주요 메뉴"></nav>
+      <div class="top-tools">
+        <label class="language-picker" translate="no">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>
+          <span aria-hidden="true">KO</span>
+          <select id="language" aria-label="언어">
+            <option lang="ko" value="ko">한국어</option>
+            <option lang="en" value="en">English</option>
+            <option lang="ja" value="ja">日本語</option>
+          </select>
+        </label>
+        <button class="archive-open" data-archive>스킬 · 패시브 검색</button>
+      </div>
+    </div>
+  </header>
+  <div class="site-layout">
+    <nav id="section-nav" aria-label="가이드 목차"></nav>
+    <main id="app"><p class="loading">가이드를 불러오는 중입니다.</p></main>
+  </div>
+  <footer class="wrap">
+    <div class="footer-tools">
+      <span>POE2 Beginner’s Guide</span>
+      <small class="web-updated" translate="no">DB __GUIDE_VERSION__</small>
+    </div>
+    <span>비공식 팬 가이드 · Grinding Gear Games와 제휴하거나 승인을 받지 않았습니다. · <a href="https://poe2db.tw/kr/" rel="noopener" target="_blank">PoE2DB</a></span>
+  </footer>
+  <dialog id="detail" aria-labelledby="detailTitle"></dialog>
+  <div role="status" id="toast" aria-atomic="true"></div>
+</body>
+</html>

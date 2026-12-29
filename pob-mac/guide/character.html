@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>캐릭터 가져오기</title>
+<link rel="stylesheet" href="character.css">
+<script type="module" src="character.js"></script>
+<main>
+  <header>
+    <h1>캐릭터 가져오기</h1>
+    <ol aria-label="진행 단계"><li>계정 연결</li><li>캐릭터 선택</li><li>가져오기 설정</li><li>완료</li></ol>
+  </header>
+  <div id="notice" role="alert" hidden></div>
+  <section id="account" hidden>
+    <h2>플레이하는 계정을 선택하세요</h2>
+    <p>브라우저에서 캐릭터 조회를 승인하면 이 화면으로 돌아옵니다.</p>
+    <div class="choices">
+      <button data-provider="kakao">
+        <img src="portraits/deadeye.webp" alt="">
+        <svg viewBox="0 0 40 40" fill="currentColor" aria-hidden="true"><path d="M20 4C9.5 4 2 10 2 18c0 5.4 3.6 9.6 9 12l-2 7 9-5h2c10 0 18-6.1 18-14S30 4 20 4Z"/></svg>
+        <strong>카카오게임즈</strong><span>poe.kakaogames.com</span><b>카카오 계정으로 연결</b>
+      </button>
+      <button data-provider="ggg">
+        <img src="portraits/warbringer.webp" alt="">
+        <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="20" cy="20" r="16"/><ellipse cx="20" cy="20" rx="7" ry="16"/><path d="M4 20h32M7 11q13 6 26 0M7 29q13-6 26 0"/></svg>
+        <strong>글로벌 GGG</strong><span>www.pathofexile.com</span><b>글로벌 계정으로 연결</b>
+      </button>
+    </div>
+    <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2 3 5v6q0 7 9 11 9-4 9-11V5Z"/><path d="m8 12 3 3 5-6"/></svg>앱을 종료하거나 로그아웃하면 앱에 보관한 인증 정보가 사라집니다.</p>
+  </section>
+  <section id="busy" hidden aria-live="polite">
+    <div class="spinner"></div><h2></h2><p></p><button id="cancel">연결 취소</button>
+  </section>
+  <section id="roster" hidden>
+    <div class="row"><h2>내 캐릭터 <small id="count"></small></h2>
+      <span id="provider"></span><button id="logout">로그아웃</button></div>
+    <div class="row filters">
+      <select id="league" aria-label="리그"></select>
+      <input type="search" id="search" placeholder="이름, 직업 검색" aria-label="캐릭터 검색">
+      <button id="refresh">새로고침</button>
+    </div>
+    <div id="cards"></div>
+    <p id="empty" hidden>일치하는 캐릭터가 없습니다.</p>
+  </section>
+  <section id="review" hidden>
+    <div id="chosen"></div>
+    <div class="panel">
+      <div id="settings">
+        <h2>가져올 항목</h2><p>별도의 빌드로 만들며 현재 편집 중인 빌드는 유지됩니다.</p>
+        <label><input type="checkbox" id="tree" checked>패시브 트리와 주얼</label>
+        <label><input type="checkbox" id="gear" checked>착용 장비</label>
+        <label><input type="checkbox" id="skills" checked>스킬과 보조 젬</label>
+        <label class="secondary"><input type="checkbox" id="skipSwap">무기 교체 세트 제외</label>
+      </div>
+      <div id="done" hidden><div class="tick">✓</div><h2></h2><p></p></div>
+      <div class="row actions">
+        <button id="back">다시 선택</button>
+        <button id="prepare" class="gold">가져오기</button>
+        <button id="open">편집기에서 열기</button>
+        <button id="save" class="gold">보관함에 저장</button>
+        <button id="library" class="gold">보관함 보기</button>
+      </div>
+    </div>
+  </section>
+</main>
+</html>

@@ -1,0 +1,59 @@
+@import url("./base.css");
+main{max-width:1550px;margin:auto;padding:44px clamp(34px,5vw,88px)}
+header,#tools,#filters,footer,.role,.time,.stats{display:flex;align-items:center;gap:10px}
+h1{margin:0 auto 0 0;font-size:30px;letter-spacing:-.025em}
+header{padding-bottom:26px;border-bottom:1px solid var(--line)}
+#tools{margin:22px 0 14px;flex-wrap:wrap}
+#filters{margin-bottom:22px;color:#aeb9c7;flex-wrap:wrap}
+#filters select{height:36px;width:162px;padding:6px 12px;background-color:#161c24;font-size:13px;text-overflow:ellipsis}
+#filters #league{width:202px}
+#filters select.active{color:var(--gold);border-color:#806742;background-color:#28241f}
+#filters select:hover{border-color:#788597}
+#tools div{margin-right:auto;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+#count{color:var(--gold);font-weight:600}
+#reset,#show-all{background:none;border:0;font-size:13px;color:var(--gold);padding:7px 10px}
+#reset:disabled{color:#788497;cursor:default}
+#reset:enabled:hover,#show-all:hover{text-decoration:underline}
+#tools input{width:min(360px,40vw)}select{height:40px}#refresh{font-size:21px;line-height:20px;width:41px;padding:9px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(324px,1fr));gap:18px}
+.card{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;text-align:left;padding:21px 18px 15px;min-height:222px;background:linear-gradient(135deg,#222932,#14191f);border-radius:12px;transition:border-color .16s,transform .16s}
+.card:hover{border-color:#b49b6a;transform:translateY(-2px)}
+.card img{position:absolute;right:-8%;top:-13%;width:64%;height:116%;object-fit:cover;z-index:-1;opacity:.63;mask-image:radial-gradient(ellipse at 60% 37%,black 0%,#000b 34%,transparent 69%)}
+.role{color:#e9d4ad;font-size:13px;font-weight:600;white-space:pre;text-shadow:0 1px 4px #10141a}
+.role b{padding:3px 8px;color:var(--gold);border-radius:5px;background:#382f24;border:1px solid #655338;font-variant-numeric:tabular-nums}
+.card h2,.folder{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card h2{margin:16px 0 1px;font-size:21px;color:white;letter-spacing:-.01em;text-shadow:0 2px 5px #0d1016}
+.folder,.time{color:#aeb9c7;font-size:12px}.time{width:100%;justify-content:space-between;padding-top:13px;border-top:1px solid #ffffff1a}
+.time span{color:var(--gold)}
+.stats{margin-top:auto;padding:11px 0 14px;font-size:12px;font-weight:600;gap:12px}
+.Life{color:#edafa4}.Mana{color:#a7c3ff}.EnergyShield{color:#a3e1df}
+#empty,#none{text-align:center;color:#aeb9c7;padding:clamp(50px,12vh,140px) 0}
+#empty svg{width:54px;color:var(--gold)}
+#empty h2{color:#e8e9eb;font-size:21px;margin:19px 0 8px}
+#empty p{line-height:1.8;margin:0 0 24px}
+dialog{width:520px;color:#edf1f6;background:#1a2029;padding:28px;border:1px solid #475162;border-radius:13px;box-shadow:0 18px 80px #0008}
+dialog::backdrop{background:#05080ca8}
+form h2{margin:0}label{display:block;margin:18px 0 6px;color:#c4ced9}
+label input,textarea{display:block;width:100%;margin-top:7px}textarea{resize:vertical;font-size:13px}
+footer{justify-content:flex-end;margin-top:17px}.error{color:#efa999}
+#toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#242d38;border:1px solid #526071;padding:13px 22px;border-radius:9px;box-shadow:0 8px 40px #0004}
+.card{border:1px solid #38424e;min-height:239px;border-radius:12px}
+.card:focus-within{border-color:var(--gold)}
+.role{width:100%;gap:8px;white-space:nowrap;font-size:12px}
+.league{overflow:hidden;text-overflow:ellipsis;max-width:50%;margin-left:auto;color:#e0e5e9;font-weight:500;padding:3px 7px;background:#131920d9;border-radius:5px;border:1px solid #ffffff1f;font-size:11px}
+.time{gap:12px;white-space:nowrap}
+.time span{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#aeb9c7;margin-right:auto}
+.time button{background:none;font-size:12px;border:none;padding:4px 0;color:#ced7e2}
+.time .edit{position:relative;z-index:1}
+.time .open{color:var(--gold);font-weight:600}
+.time .open:after{content:'';position:absolute;inset:0}
+.time button:hover{text-decoration:underline}
+.folder{font-size:13px;margin-top:3px;color:#ccd3da;text-shadow:0 1px 4px #0d1016}
+#edit{max-height:calc(100vh - 54px);width:560px}
+#filename{margin:6px 0;color:#acb8c6;font-size:13px;overflow-wrap:anywhere}
+#edit label{margin-top:12px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pair label{min-width:0;margin-bottom:0}
+#visit{float:right;color:var(--gold);text-decoration:none}
+.role .job{min-width:0;white-space:normal;line-height:1.25;word-break:keep-all}
+.role b,.league{flex-shrink:0}.role .league{max-width:46%}
+.card h2{margin-top:14px}
+.time button{padding-block:8px}

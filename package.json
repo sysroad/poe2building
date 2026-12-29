@@ -1,0 +1,13 @@
+{
+  "name": "poe2builds",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "build:mac": "bash pob-mac/build.sh",
+    "db": "node pob-mac/pack-db.mjs",
+    "ui": "node pob-mac/pack-ui.mjs",
+    "test": "bash pob-mac/tests/run.sh"
+  }
+}

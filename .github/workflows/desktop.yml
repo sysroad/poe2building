@@ -1,0 +1,72 @@
+name: Desktop packages
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'pob-mac/**'
+      - 'guide-data/**'
+      - 'notices/**'
+      - 'LICENSE'
+      - 'package.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: Apple Silicon
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      PKG_CONFIG_PATH: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Restore verified Mac packages for identical inputs
+        id: mac-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            storage/pob-mac/dist/*.dmg
+            storage/pob-mac/dist/PoE2-Guide.sqlite
+            storage/pob-mac/dist/updates.json
+            storage/pob-mac/dist/SHA256SUMS
+          key: arm64-v1-${{ hashFiles('pob-mac/**', '!pob-mac/windows/**', 'guide-data/**', 'notices/**', 'LICENSE', 'package.json') }}
+      - uses: actions/cache@v4
+        if: steps.mac-cache.outputs.cache-hit != 'true'
+        with:
+          path: storage/pob-mac/vcpkg-cache
+          key: arm64-deps-6db26bcc-v1
+      - name: Build, test and package
+        if: steps.mac-cache.outputs.cache-hit != 'true'
+        run: |
+          test "$(uname -m)" = arm64
+          missing=()
+          for dep in ninja cmake pkg-config; do
+            if ! command -v "$dep"; then missing+=("$dep"); fi
+          done
+          if (( ${#missing[@]} )); then brew install "${missing[@]}"; fi
+          export VCPKG_DEFAULT_BINARY_CACHE="$PWD/storage/pob-mac/vcpkg-cache"
+          bash pob-mac/build.sh --version 2026.12.29.1
+          bash pob-mac/tests/run.sh
+          bash pob-mac/package.sh
+      - name: Verify release assets
+        working-directory: storage/pob-mac/dist
+        run: shasum -a 256 -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apple-silicon
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+          path: |
+            storage/pob-mac/dist/PoE2-Builds-*-arm64.dmg
+            storage/pob-mac/dist/PoE2-Guide.sqlite
+            storage/pob-mac/dist/updates.json
+            storage/pob-mac/dist/SHA256SUMS

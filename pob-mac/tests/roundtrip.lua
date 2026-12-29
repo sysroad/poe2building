@@ -1,0 +1,11 @@
+dofile("HeadlessWrapper.lua")
+main.userPath = assert(os.getenv("POB_TEST_DIR")) .. "/"
+local f = assert(io.open(arg[0]:gsub("%.lua$", ".xml"), "rb"))
+loadBuildFromXML(f:read("*a"), "QA")
+f:close()
+runCallback("OnFrame")
+assert(not __mainObject__.promptMsg, tostring(__mainObject__.promptMsg))
+assert(#main.popups == 0 and main.mode == "BUILD" and build.buildName == "QA")
+assert(build.spec.curClassName == "Ranger" and build.characterLevel == 80)
+assert(build:SaveDB("code"):find("<PathOfBuilding2>", 1, true))
+print("PASS native PoB load and export")

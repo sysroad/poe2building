@@ -1,0 +1,2934 @@
+diff --git a/src/Classes/ButtonControl.lua b/src/Classes/ButtonControl.lua
+index e231280..2ec97e4 100644
+--- a/src/Classes/ButtonControl.lua
++++ b/src/Classes/ButtonControl.lua
+@@ -44,24 +44,29 @@ function ButtonClass:Draw(viewPort, noTooltip)
+ 	local enabled = self:IsEnabled()
+ 	local mOver = self:IsMouseOver()
+ 	local locked = self:GetProperty("locked")
+-	if not enabled then
+-		SetDrawColor(0.33, 0.33, 0.33)
+-	elseif mOver or locked then
+-		SetDrawColor(1, 1, 1)
+-	else
+-		SetDrawColor(0.5, 0.5, 0.5)
+-	end
+-	DrawImage(nil, x, y, width, height)
+-	if not enabled then
+-		SetDrawColor(0, 0, 0)
+-	elseif self.clicked and mOver then
+-		SetDrawColor(0.5, 0.5, 0.5)
+-	elseif mOver or locked then
+-		SetDrawColor(0.33, 0.33, 0.33)
+-	else
+-		SetDrawColor(0, 0, 0)
++	local active = enabled and (locked or mOver)
++	local ui = BuildUI
++	if self.navigation then
++		ui.tab(self.navigation,self:GetProperty("label"),x,y,width,height,locked,mOver)
++		return
++	elseif self.primary or self.flat then
++		if self.primary and enabled then
++			SetDrawColor(mOver and "^xF0D198" or ui.gold)
++			ui.round(x,y,width,height,6)
++			SetDrawColor("^x241E16")
++		elseif active then
++			SetDrawColor(ui.elevated)
++			ui.round(x,y,width,height,6)
++			SetDrawColor(ui.gold)
++		else
++			SetDrawColor(enabled and ui.muted or "^x687586")
++		end
++		local size = height < 26 and 14 or 16
++		DrawString(x + width / 2, y + math.floor((height - size) / 2), "CENTER_X", size, "VAR", self:GetProperty("label"))
++		return
+ 	end
+-	DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
++	local fill = not enabled and ui.ink or active and (self.clicked and ui.warm or ui.active) or "^x1B212A"
++	ui.panelBox(x,y,width,height,fill,active and ui.gold or "^x38424E",5)
+ 	if self.image then
+ 		if enabled then
+ 			SetDrawColor(1, 1, 1)
+@@ -74,8 +79,10 @@ function ButtonClass:Draw(viewPort, noTooltip)
+ 			DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
+ 		end
+ 	end
+-	if enabled then
+-		SetDrawColor(1, 1, 1)
++	if active then
++		SetDrawColor(0.89, 0.75, 0.49)
++	elseif enabled then
++		SetDrawColor(0.94, 0.95, 0.96)
+ 	else
+ 		SetDrawColor(0.33, 0.33, 0.33)
+ 	end
+@@ -89,7 +96,7 @@ function ButtonClass:Draw(viewPort, noTooltip)
+ 		DrawImageQuad(nil, x + width * 0.2, y + height * 0.3, x + width * 0.3, y + height * 0.2, x + width * 0.8, y + height * 0.7, x + width * 0.7, y + height * 0.8)
+ 		DrawImageQuad(nil, x + width * 0.7, y + height * 0.2, x + width * 0.8, y + height * 0.3, x + width * 0.3, y + height * 0.8, x + width * 0.2, y + height * 0.7)
+ 	else
+-		local overSize = self.overSizeText or 0
++		local overSize = self.overSizeText or math.min(0, math.floor((22 - height) / 2))
+ 		DrawString(x + width / 2, y + 2 - overSize, "CENTER_X", height - 4 + overSize * 2, "VAR", label)
+ 	end
+ 	if mOver then
+diff --git a/src/Classes/CalcSectionControl.lua b/src/Classes/CalcSectionControl.lua
+index 28b69da..81aa2f6 100644
+--- a/src/Classes/CalcSectionControl.lua
++++ b/src/Classes/CalcSectionControl.lua
+@@ -249,11 +249,7 @@ function CalcSectionClass:Draw(viewPort, noTooltip)
+ 	local actor = self.calcsTab.input.showMinion and self.calcsTab.calcsEnv.minion or self.calcsTab.calcsEnv.player
+ 	-- Draw border and background
+ 	SetDrawLayer(nil, -10)
+-	SetDrawColor(self.colour)
+-	DrawImage(nil, x, y, width, height)
+-	SetDrawColor(0.10, 0.10, 0.10)
+-	DrawImage(nil, x + 2, y + 2, width - 4, height - 4)
+-
++	BuildUI.panelBox(x,y,width,height,BuildUI.panel,BuildUI.line,5)
+ 	self:DrawContent(x, y, width, actor, viewPort, false, noTooltip)
+ end
+ 
+@@ -520,16 +516,18 @@ function CalcSectionClass:DrawContent(drawX, startLineY, drawWidth, actor, viewP
+ 
+ 	for i, subSec in ipairs(self.subSection) do
+ 		-- Top border
++		SetDrawColor(BuildUI.elevated)
++		DrawImage(nil,drawX+2,lineY,drawWidth-4,21)
+ 		SetDrawColor(self.colour)
+-		DrawImage(nil, drawX + 2, lineY, drawWidth - 4, 2)
++		DrawImage(nil,drawX+2,lineY+3,2,15)
+ 
+ 		-- Label
+ 		if not enabled then
+-			local lx = isOverlay and drawX + 4 or drawX + 3
++			local lx = drawX + 7
+ 			DrawString(lx, lineY + 3, "LEFT", 16, "VAR BOLD", "^8"..(subSec.label or ""))
+ 		else
+-			local lx = isOverlay and drawX + 4 or drawX + 3
+-			local textColor = "^7"
++			local lx = drawX + 7
++			local textColor = BuildUI.gold
+ 			if not isOverlay and (self.calcsTab:SearchMatch(subSec.label) or subSec.collapsed and self:HasCollapsedSearchMatch(i)) then
+ 				textColor = colorCodes.HIGHLIGHT
+ 			end
+@@ -541,8 +539,8 @@ function CalcSectionClass:DrawContent(drawX, startLineY, drawWidth, actor, viewP
+ 		end
+ 
+ 		-- Bottom border
+-		SetDrawColor(self.colour)
+-		DrawImage(nil, drawX + 2, lineY + 20, drawWidth - 4, 2)
++		SetDrawColor(BuildUI.line)
++		DrawImage(nil, drawX + 2, lineY + 21, drawWidth - 4, 1)
+ 
+ 		-- Toggle
+ 		if isOverlay then
+@@ -569,9 +567,9 @@ function CalcSectionClass:DrawContent(drawX, startLineY, drawWidth, actor, viewP
+ 				if (isOverlay and actor and self.calcsTab:CheckFlag(rowData)) or (not isOverlay and rowData.enabled) then
+ 					rows = rows + 1
+ 					if not isOverlay then
+-						local textColor = rowData.color or "^7"
++						local textColor = rowData.color or BuildUI.muted
+ 						if rowData.label then
+-							SetDrawColor(rowData.bgCol or "^0")
++							SetDrawColor(rowData.bgCol or (rows % 2 == 0 and BuildUI.panel or BuildUI.ink))
+ 							DrawImage(nil, drawX + 2, lineY + 2, 130, 18)
+ 							if self.calcsTab:SearchMatch(rowData.label) then
+ 								textColor = colorCodes.HIGHLIGHT
+@@ -587,8 +585,8 @@ function CalcSectionClass:DrawContent(drawX, startLineY, drawWidth, actor, viewP
+ 						local cellY = isOverlay and lineY + 2 or colData.y
+ 						local cellH = colData.height or 18
+ 
+-						SetDrawColor(self.colour)
+-						DrawImage(nil, cellX, lineY + 2, 2, cellH)
++						SetDrawColor(BuildUI.line)
++						DrawImage(nil, cellX, lineY + 2, 1, cellH)
+ 
+ 						if colData.format and (isOverlay or self.calcsTab:CheckFlag(colData)) then
+ 							if (isOverlay and actor and self.calcsTab:CheckFlag(colData)) or not isOverlay then
+@@ -603,10 +601,10 @@ function CalcSectionClass:DrawContent(drawX, startLineY, drawWidth, actor, viewP
+ 								if not isOverlay and self.calcsTab.displayData == colData then
+ 									SetDrawColor(0.25, 1, 0.25)
+ 									DrawImage(nil, cellX + 2, cellY, cellW - 2, cellH)
+-									SetDrawColor(rowData.bgCol or "^0")
++									SetDrawColor(rowData.bgCol or (rows % 2 == 0 and BuildUI.panel or BuildUI.ink))
+ 									DrawImage(nil, cellX + 3, cellY + 1, cellW - 4, cellH - 2)
+ 								else
+-									SetDrawColor(rowData.bgCol or "^0")
++									SetDrawColor(rowData.bgCol or (rows % 2 == 0 and BuildUI.panel or BuildUI.ink))
+ 									DrawImage(nil, cellX + 2, lineY + 2, cellW - 2, 18)
+ 								end
+ 
+diff --git a/src/Classes/CalcsTab.lua b/src/Classes/CalcsTab.lua
+index 4b3b34e..9408fc3 100644
+--- a/src/Classes/CalcsTab.lua
++++ b/src/Classes/CalcsTab.lua
+@@ -517,7 +517,8 @@ function CalcsTabClass:BuildOutput(validateWeaponSets)
+ 	self.calcsEnv = self.calcs.buildOutput(self.build, "CALCS")
+ 	self.calcsOutput = self.calcsEnv.player.output
+ 	if self.build.controls.mainSkillLabel then -- Comparison builds have no sidebar.
+-		self.build.controls.mainSkillLabel.label = "^7Main Skill: " .. self.build.skillsTab:GetSocketGroupWeaponSetLabel(self.build.skillsTab.socketGroupList[self.build.mainSocketGroup])
++		local weapon = self.build.skillsTab:GetSocketGroupWeaponSetLabel(self.build.skillsTab.socketGroupList[self.build.mainSocketGroup])
++		self.build.controls.mainSkillLabel.label = "^xE3BF7C주력 스킬    ^xAEB9C7" .. weapon:gsub("Set ", "무기 ")
+ 	end
+ 	self.socketGroupRow.label = "Socket Group: " .. self.build.skillsTab:GetSocketGroupWeaponSetLabel(self.build.skillsTab.socketGroupList[self.input.skill_number])
+ 
+diff --git a/src/Classes/CheckBoxControl.lua b/src/Classes/CheckBoxControl.lua
+index ba8451c..1d78666 100644
+--- a/src/Classes/CheckBoxControl.lua
++++ b/src/Classes/CheckBoxControl.lua
+@@ -43,28 +43,28 @@ function CheckBoxClass:Draw(viewPort, noTooltip)
+ 	local enabled = self:IsEnabled()
+ 	local mOver = self:IsMouseOver()
+ 	if not enabled then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	elseif mOver then
+-		SetDrawColor(1, 1, 1)
++		SetDrawColor(0.89, 0.75, 0.49)
+ 	elseif self.borderFunc then
+ 		local r, g, b = self.borderFunc()
+ 		SetDrawColor(r, g, b)
+ 	elseif self.checkImage and self.state then
+ 		SetDrawColor(0.75, 0.75, 0.75)
+ 	else
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(0.23, 0.27, 0.32)
+ 	end
+-	DrawImage(nil, x, y, size, size)
++	BuildUI.round(x,y,size,size,5)
+ 	if not enabled then
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor(0.055, 0.069, 0.09)
+ 	elseif self.clicked and mOver then
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(0.23, 0.27, 0.32)
+ 	elseif mOver then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	else
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor(0.055, 0.069, 0.09)
+ 	end
+-	DrawImage(nil, x + 1, y + 1, size - 2, size - 2)
++	BuildUI.round(x+1,y+1,size-2,size-2,4)
+ 	if self.checkImage then
+ 		if self.state then
+ 			if not enabled then
+@@ -87,7 +87,12 @@ function CheckBoxClass:Draw(viewPort, noTooltip)
+ 			else
+ 				SetDrawColor(0.75, 0.75, 0.75)
+ 			end
+-			main:DrawCheckMark(x + size/2, y + size/2, size * 0.8)
++			if enabled then
++				SetDrawColor(mOver and "^xF0D198" or BuildUI.gold)
++				BuildUI.round(x+1,y+1,size-2,size-2,4)
++				SetDrawColor(BuildUI.ink)
++			end
++			main:DrawCheckMark(x + size/2, y + size/2, size * 0.72)
+ 		end
+ 	end
+ 	if enabled then
+diff --git a/src/Classes/ConfigTab.lua b/src/Classes/ConfigTab.lua
+index e6513c9..1e4b82e 100644
+--- a/src/Classes/ConfigTab.lua
++++ b/src/Classes/ConfigTab.lua
+@@ -282,7 +282,7 @@ function ConfigTabClass:ConfigTab(build)
+ 				for _, varControl in pairs(section.varControlList) do
+ 					if varControl:IsShown() then
+ 						local _, ctrlHeight = varControl:GetSize()
+-						height = height + m_max(ctrlHeight or varControl.height, 16) + 4
++						height = height + m_max(ctrlHeight or varControl.height, 16) + 7
+ 					end
+ 				end
+ 				return m_max(height, 32)
+@@ -1138,7 +1138,7 @@ function ConfigTabClass:Draw(viewPort, inputEvents)
+ 				local width, height = varControl:GetSize()
+ 				height = m_max(height, 16)
+ 				varControl.y = y + 2
+-				y = y + height + 4
++				y = y + height + 7
+ 			end
+ 		end
+ 		section.collapsed = collapsed
+diff --git a/src/Classes/DropDownControl.lua b/src/Classes/DropDownControl.lua
+index 362b571..72124e6 100644
+--- a/src/Classes/DropDownControl.lua
++++ b/src/Classes/DropDownControl.lua
+@@ -258,40 +258,41 @@ function DropDownClass:Draw(viewPort, noTooltip)
+ 	scrollBar:SetContentDimension(lineHeight * self:GetDropCount(), self.dropHeight)
+ 	local dropY = self.dropUp and y - dropExtra or y + height
+ 	if not enabled then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	elseif mOver or self.dropped then
+-		SetDrawColor(1, 1, 1)
++		SetDrawColor(0.89, 0.75, 0.49)
+ 	elseif self.borderFunc then
+ 		local r, g, b = self.borderFunc()
+ 		SetDrawColor(r, g, b)
+ 	else
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(0.23, 0.27, 0.32)
+ 	end
+-	DrawImage(nil, x, y, width, height)
++	BuildUI.round(x, y, width, height, 5)
+ 	if self.dropped then
+ 		SetDrawLayer(nil, 5)
+ 		DrawImage(nil, x, dropY, self.droppedWidth, dropExtra)
+ 		SetDrawLayer(nil, 0)
+ 	end
+ 	if not enabled or self.dropped then
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor("^x141A22")
+ 	elseif mOver then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	else
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor("^x141A22")
+ 	end
+-	DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
++	BuildUI.round(x + 1, y + 1, width - 2, height - 2, 4)
+ 	if not enabled then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	elseif mOver or self.dropped then
+-		SetDrawColor(1, 1, 1)
++		SetDrawColor(0.89, 0.75, 0.49)
+ 	else
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(0.23, 0.27, 0.32)
+ 	end
+-	main:DrawArrow(x + width - height/2, y + height/2, height/2, height/2, "DOWN")
++	if enabled and not mOver and not self.dropped then SetDrawColor(BuildUI.muted) end
++	main:DrawArrow(x + width - height/2, y + height/2, 8, 5, self.dropped and "UP" or "DOWN")
+ 	if self.dropped then
+ 		SetDrawLayer(nil, 5)
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor("^x141A22")
+ 		DrawImage(nil, x + 1, dropY + 1, self.droppedWidth - 2, dropExtra - 2)
+ 		SetDrawLayer(nil, 0)
+ 	end
+@@ -333,8 +334,15 @@ function DropDownClass:Draw(viewPort, noTooltip)
+ 			selLabel = selItem
+ 		end
+ 	end
+-	SetViewport(x + 2, y + 2, width - height, lineHeight)
+-	DrawString(0, 0, "LEFT", lineHeight, "VAR", selLabel or "")
++	local displayHeight = m_min(16, lineHeight)
++	local pad = height >= 24 and 7 or 2
++	if self.equipmentIcon then
++		SetDrawColor(1,1,1)
++		DrawImage(self.equipmentIcon,x+5,y+4,16,16)
++		pad = 26
++	end
++	SetViewport(x + pad, y + m_floor((height - displayHeight) / 2), width - height - pad + 2, lineHeight)
++	DrawString(0, 0, "LEFT", displayHeight, "VAR", selLabel or "")
+ 	if selStrikethrough then
+ 		drawStrikethrough(selLabel, 0, lineHeight)
+ 		local textColor = enabled and 1 or 0.66
+diff --git a/src/Classes/EditControl.lua b/src/Classes/EditControl.lua
+index f449412..1928ee4 100644
+--- a/src/Classes/EditControl.lua
++++ b/src/Classes/EditControl.lua
+@@ -248,18 +248,18 @@ function EditClass:Draw(viewPort, noTooltip)
+ 	local enabled = self:IsEnabled()
+ 	local mOver = self:IsMouseOver()
+ 	if not enabled then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	elseif mOver then
+-		SetDrawColor(1, 1, 1)
++		SetDrawColor(0.89, 0.75, 0.49)
+ 	elseif self.borderFunc then
+ 		local r, g, b = self.borderFunc()
+ 		SetDrawColor(r, g, b)
+ 	else
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(0.23, 0.27, 0.32)
+ 	end
+-	DrawImage(nil, x, y, width, height)
++	BuildUI.round(x, y, width, height, 5)
+ 	if not enabled then
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor("^x141A22")
+ 	elseif self.hasFocus or mOver then
+ 		if self.lineHeight then
+ 			SetDrawColor(0.1, 0.1, 0.1)
+@@ -267,9 +267,9 @@ function EditClass:Draw(viewPort, noTooltip)
+ 			SetDrawColor(0.15, 0.15, 0.15)
+ 		end
+ 	else
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor("^x141A22")
+ 	end
+-	DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
++	BuildUI.round(x + 1, y + 1, width - 2, height - 2, 4)
+ 	local textX = x + 2
+ 	local textY = y + 2
+ 	local textHeight = self.lineHeight or (height - 4)
+diff --git a/src/Classes/ImportTab.lua b/src/Classes/ImportTab.lua
+index 3546ab3..b4ebc37 100644
+--- a/src/Classes/ImportTab.lua
++++ b/src/Classes/ImportTab.lua
+@@ -26,78 +26,77 @@ function ImportTabClass:ImportTab(build)
+ 
+ 	self.build = build
+ 	if not main.api then
+-		main.api = new("PoEAPI"):PoEAPI(main.lastToken, main.lastRefreshToken, main.tokenExpiry)
++		main.api = new("PoEAPI"):PoEAPI()
+ 	end
+ 
+ 
++	self.controls.scroll = new("ScrollBarControl"):ScrollBarControl({ "TOPRIGHT", self, "TOPRIGHT" }, { -2, 0, 16, 0 }, 55, "VERTICAL", true)
+ 	self.charImportMode = "AUTHENTICATION"
+-	self.charImportStatus = colorCodes.WARNING.."Not authenticated"
+-	self.controls.sectionCharImport = new("SectionControl"):SectionControl({ "TOPLEFT", self, "TOPLEFT" }, { 10, 18, 650, 200 }, "Character Import")
+-	self.controls.charImportStatusLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.sectionCharImport, "TOPLEFT" }, { 6, 14, 200, 16 }, function()
+-		return "^7Character import status: "..(type(self.charImportStatus) == "function" and self.charImportStatus() or self.charImportStatus)
++	self.charImportStatus = colorCodes.WARNING.."로그인 필요"
++	self.controls.sectionCharImport = new("SectionControl"):SectionControl({ "TOPLEFT", self, "TOPLEFT" }, { 18, 24, 650, 200 }, "현재 빌드에 캐릭터 정보 적용")
++	self.controls.charImportStatusLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.sectionCharImport, "TOPLEFT" }, { 8, 15, 0, 16 }, function()
++		local source = main.api.provider == "kakao" and "카카오게임즈" or main.api.provider == "ggg" and "글로벌" or "PoE2"
++		return "^7" .. source .. "  ·  " .. (type(self.charImportStatus) == "function" and self.charImportStatus() or self.charImportStatus)
+ 	end)
+-
+-	self.controls.logoutApiButton = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.charImportStatusLabel, "TOPRIGHT" }, { 4, 0, 180, 16 }, "^7Logout from Path of Exile API", function()
+-		main.lastToken = nil
+-		main.api.authToken = nil
+-		main.lastRefreshToken = nil
+-		main.api.refreshToken = nil
+-		main.tokenExpiry = nil
+-		main.api.tokenExpiry = nil
+-		main:SaveSettings()
+-		self.charImportMode = "AUTHENTICATION"
+-		self.charImportStatus = colorCodes.WARNING.."Not authenticated"
++	self.controls.logoutApiButton = new("ButtonControl"):ButtonControl({ "TOPRIGHT", self.controls.sectionCharImport, "TOPRIGHT" }, { -10, 12, 94, 22 }, "로그아웃", function()
++		main.api:ResetDetails()
++		self:RefreshAuthStatus()
+ 	end)
+ 	self.controls.logoutApiButton.shown = function()
+ 		return (self.charImportMode == "SELECTCHAR" or self.charImportMode == "GETACCOUNTNAME") and main.api.authToken ~= nil
+ 	end
+ 
+-	self.controls.characterImportAnchor = new("Control"):Control({ "TOPLEFT", self.controls.sectionCharImport, "TOPLEFT" }, { 6, 40, 200, 16 })
+-	self.controls.sectionCharImport.height = function() return self.charImportMode == "AUTHENTICATION" and 60 or 200 end
++	self.controls.characterImportAnchor = new("Control"):Control({ "TOPLEFT", self.controls.sectionCharImport, "TOPLEFT" }, { 8, 40, 200, 16 })
++	self.controls.sectionCharImport.height = function() return self.charImportMode == "AUTHENTICATION" and 100 or 200 end
+ 
+-	-- Stage: Authenticate
+-	self.controls.authenticateButton = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.characterImportAnchor, "TOPLEFT" }, { 0, 0, 200, 16 }, "^7Authorize with Path of Exile", function()
++	-- Both buttons use the existing PoB importer. The issuer is fixed for this sign-in.
++	local function login(provider)
++		local clickTime = os.time()
++		self.charImportStatus = function()
++			return "브라우저에서 로그인을 완료하세요. (" .. m_max(0, 180 + clickTime - os.time()) .. "초)"
++		end
+ 		main.api:FetchAuthToken(function(_, errCode)
+ 			if main.api.authToken then
+-				self.charImportMode = "GETACCOUNTNAME"
+-				self.charImportStatus = "Authenticated"
+-
+-				main.lastToken = main.api.authToken
+-				main.lastRefreshToken = main.api.refreshToken
+-				main.tokenExpiry = main.api.tokenExpiry
+-				main:SaveSettings()
+ 				self:DownloadCharacterList()
+-			elseif errCode and errCode ~= main.api.ERROR_NO_AUTH then
+-				self.charImportStatus = colorCodes.NEGATIVE .. "Authentication failed: " .. errCode
+ 			else
+-				self.charImportStatus = colorCodes.WARNING.."Not authenticated"
++				self:RefreshAuthStatus()
++				self.charImportStatus = colorCodes.NEGATIVE .. (errCode or "로그인을 완료하지 못했습니다.")
+ 			end
+-		end)
+-		local clickTime = os.time()
+-		self.charImportStatus = function() return "Logging in... (" .. m_max(0, (clickTime + 60) - os.time()) .. ") - URL copied to clipboard" end
++		end, provider)
++	end
++	local function showLogin() return self.charImportMode == "AUTHENTICATION" end
++	local function ready() return not main.api.pending end
++	self.controls.kakaoLogin = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.characterImportAnchor, "TOPLEFT" }, { 0, 0, 194, 26 }, "^xFFE45B카카오게임즈 로그인", function() login("kakao") end)
++	self.controls.kakaoLogin.shown = showLogin
++	self.controls.kakaoLogin.enabled = ready
++	self.controls.kakaoLogin.tooltipText = "poe.kakaogames.com에서 캐릭터 조회를 승인합니다."
++	self.controls.authenticateButton = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.kakaoLogin, "RIGHT" }, { 8, 0, 168, 26 }, "글로벌 GGG 로그인", function() login("ggg") end)
++	self.controls.authenticateButton.enabled = ready
++	self.controls.sessionHint = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.kakaoLogin, "BOTTOMLEFT" }, { 0, 8, 0, 14 }, "^8새 빌드를 만들려면 상단의 캐릭터 가져오기를 선택하세요.")
++	self.controls.cancelLogin = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.authenticateButton, "RIGHT" }, { 8, 0, 90, 26 }, "취소", function()
++		main.api:ResetDetails()
++		self:RefreshAuthStatus()
+ 	end)
+-	self.controls.authenticateButton.shown = function()
+-		return self.charImportMode == "AUTHENTICATION"
+-	end
++	self.controls.cancelLogin.shown = function() return main.api.pending == true end
+ 
+ 	-- Stage: fetch characters
+-	self.controls.accountNameHeader = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.characterImportAnchor, "TOPLEFT" }, { 0, 0, 200, 16 }, "^7To start importing a character, select your character's realm:")
++	self.controls.accountNameHeader = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.characterImportAnchor, "TOPLEFT" }, { 0, 0, 200, 16 }, "^7내 캐릭터 목록 가져오기")
+ 	self.controls.accountNameHeader.shown = function()
+ 		return self.charImportMode == "GETACCOUNTNAME"
+ 	end
+ 	self.controls.accountRealm = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.accountNameHeader, "BOTTOMLEFT" }, { 0, 4, 60, 20 }, realmList)
+ 	self.controls.accountRealm:SelByValue(main.lastRealm or "PC", "id")
+ 
+-	self.controls.accountNameGo = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.accountNameHeader, "RIGHT" }, { 8, 0, 60, 20 }, "Start", function()
++	self.controls.accountNameGo = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.accountNameHeader, "RIGHT" }, { 8, 0, 60, 20 }, "조회", function()
+ 		self:DownloadCharacterList()
+ 	end)
+ 
+ 	-- Stage: select character and import data
+-	self.controls.charSelectHeader = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.sectionCharImport, "TOPLEFT" }, { 6, 40, 200, 16 }, "^7Choose character to import data from:")
++	self.controls.charSelectHeader = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.sectionCharImport, "TOPLEFT" }, { 6, 40, 200, 16 }, "^7가져올 캐릭터")
+ 	self.controls.charSelectHeader.shown = function()
+ 		return self.charImportMode == "SELECTCHAR" or self.charImportMode == "IMPORTING"
+ 	end
+-	self.controls.charSelectLeagueLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.charSelectHeader, "BOTTOMLEFT" }, { 0, 6, 0, 14 }, "^7League:")
++	self.controls.charSelectLeagueLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.charSelectHeader, "BOTTOMLEFT" }, { 0, 6, 0, 14 }, "^7리그")
+ 	self.controls.charSelectLeague = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.charSelectLeagueLabel, "RIGHT" }, { 4, 0, 150, 18 }, nil, function(index, value)
+ 		self:BuildCharacterList(value.league)
+ 	end)
+@@ -105,10 +104,10 @@ function ImportTabClass:ImportTab(build)
+ 	self.controls.charSelect.enabled = function()
+ 		return self.charImportMode == "SELECTCHAR"
+ 	end
+-	self.controls.charImportHeader = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.charSelect, "BOTTOMLEFT" }, { 0, 16, 200, 16 }, "^7Import:")
+-	self.controls.charImportTree = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.charImportHeader, "RIGHT" }, { 8, 0, 170, 20 }, "Passive Tree and Jewels", function()
++	self.controls.charImportHeader = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.charSelect, "BOTTOMLEFT" }, { 0, 16, 200, 16 }, "^7적용 항목")
++	self.controls.charImportTree = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.charImportHeader, "RIGHT" }, { 8, 0, 170, 20 }, "패시브 트리와 주얼", function()
+ 		if self.build.spec:CountAllocNodes() > 0 then
+-			main:OpenConfirmPopup("Character Import", "Importing the passive tree will overwrite your current tree.", "Import", function()
++			main:OpenConfirmPopup("패시브 트리 교체", "현재 빌드의 패시브 트리를 교체하시겠습니까?", "교체", function()
+ 				self:DownloadPassiveTree()
+ 			end)
+ 		else
+@@ -118,20 +117,20 @@ function ImportTabClass:ImportTab(build)
+ 	self.controls.charImportTree.enabled = function()
+ 		return self.charImportMode == "SELECTCHAR"
+ 	end
+-	self.controls.charImportTreeClearJewels = new("CheckBoxControl"):CheckBoxControl({ "LEFT", self.controls.charImportTree, "RIGHT" }, { 90, 0, 18 }, "Delete jewels:", nil, "Delete all existing jewels when importing.", true)
+-	self.controls.charImportItems = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.charImportTree, "LEFT" }, { 0, 36, 110, 20 }, "Items and Skills", function()
++	self.controls.charImportTreeClearJewels = new("CheckBoxControl"):CheckBoxControl({ "LEFT", self.controls.charImportTree, "RIGHT" }, { 90, 0, 18 }, "주얼 삭제", nil, "Delete all existing jewels when importing.", true)
++	self.controls.charImportItems = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.charImportTree, "LEFT" }, { 0, 36, 110, 20 }, "장비와 스킬", function()
+ 		self:DownloadItems()
+ 	end)
+ 	self.controls.charImportItems.enabled = function()
+ 		return self.charImportMode == "SELECTCHAR"
+ 	end
+-	self.controls.charImportItemsClearSkills = new("CheckBoxControl"):CheckBoxControl({ "LEFT", self.controls.charImportItems, "RIGHT" }, { 85, 0, 18 }, "Delete skills:", nil, "Delete all existing skills when importing.", true)
+-	self.controls.charImportItemsClearItems = new("CheckBoxControl"):CheckBoxControl({ "LEFT", self.controls.charImportItems, "RIGHT" }, { 220, 0, 18 }, "Delete equipment:", nil, "Delete all equipped items when importing.", true)
+-	self.controls.charImportItemsIgnoreWeaponSwap = new("CheckBoxControl"):CheckBoxControl({ "LEFT", self.controls.charImportItems, "RIGHT" }, { 380, 0, 18 }, "Ignore weapon swap:", nil, "Ignore items and skills in weapon swap.", false)
++	self.controls.charImportItemsClearSkills = new("CheckBoxControl"):CheckBoxControl({ "LEFT", self.controls.charImportItems, "RIGHT" }, { 85, 0, 18 }, "스킬 삭제", nil, "Delete all existing skills when importing.", true)
++	self.controls.charImportItemsClearItems = new("CheckBoxControl"):CheckBoxControl({ "LEFT", self.controls.charImportItems, "RIGHT" }, { 220, 0, 18 }, "장비 삭제", nil, "Delete all equipped items when importing.", true)
++	self.controls.charImportItemsIgnoreWeaponSwap = new("CheckBoxControl"):CheckBoxControl({ "LEFT", self.controls.charImportItems, "RIGHT" }, { 380, 0, 18 }, "무기 교체 제외", nil, "Ignore items and skills in weapon swap.", false)
+ 
+ 	-- Build import/export
+-	self.controls.sectionBuild = new("SectionControl"):SectionControl({ "TOPLEFT", self.controls.sectionCharImport, "BOTTOMLEFT", true }, { 0, 18, 650, 182 }, "Build Sharing")
+-	self.controls.generateCodeLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.sectionBuild, "TOPLEFT" }, { 6, 14, 0, 16 }, "^7Generate a code to share this build with other Path of Building users:")
++	self.controls.sectionBuild = new("SectionControl"):SectionControl({ "TOPLEFT", self.controls.sectionCharImport, "BOTTOMLEFT", true }, { 0, 26, 650, 188 }, "PoB 코드 공유")
++	self.controls.generateCodeLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.sectionBuild, "TOPLEFT" }, { 6, 14, 0, 16 }, "^7현재 빌드의 공유 코드 만들기")
+ 	self.controls.generateCode = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.generateCodeLabel, "RIGHT" }, { 4, 0, 80, 20 }, "Generate", function()
+ 		self.controls.generateCodeOut:SetText(common.base64.encode(Deflate(self.build:SaveDB("code"))):gsub("+","-"):gsub("/","_"))
+ 	end)
+@@ -201,7 +200,7 @@ function ImportTabClass:ImportTab(build)
+ 		return #self.controls.generateCodeOut.buf > 0
+ 	end
+ 	self.controls.generateCodeNote = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.generateCodeOut, "BOTTOMLEFT" }, { 0, 4, 0, 14 }, "^7Note: this code can be very long; you can use 'Share' to shrink it.")
+-	self.controls.importCodeHeader = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.generateCodeNote, "BOTTOMLEFT" }, { 0, 26, 0, 16 }, "^7To import a build, enter URL or code here:")
++	self.controls.importCodeHeader = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.generateCodeNote, "BOTTOMLEFT" }, { 0, 26, 0, 16 }, "^7빌드 주소 또는 PoB 코드 붙여넣기")
+ 
+ 	local importCodeHandle = function (buf)
+ 		self.importCodeSite = nil
+@@ -359,15 +358,15 @@ function ImportTabClass:ImportTab(build)
+ 		local spec = self.build.treeTab and self.build.treeTab.specList[self.exportSpecIndex]
+ 		self.controls.poe2ExportPath:SetText(BuildExportPoE2.BuildPath(buildName, spec and spec.treeVersion, self.controls.poe2ExportPath.buf))
+ 	end
+-	self.controls.sectionPoE2Export = new("SectionControl"):SectionControl({ "TOPLEFT", self.controls.sectionBuild, "BOTTOMLEFT", true }, { 0, 18, 650, 384 }, "In-game build planner")
+-	self.controls.poe2ExportDesc = new("LabelControl"):LabelControl({"TOPLEFT",self.controls.sectionPoE2Export,"TOPLEFT"}, {6, 14, 0, 16}, "^7Save this build as a .build file the in-game build planner can load, or import a tree from one.")
+-	self.controls.poe2ExportDesc2 = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.poe2ExportDesc, "BOTTOMLEFT" }, { 0, 2, 0, 14 }, "^8Each file holds one passive tree, one skill set and one item set.")
++	self.controls.sectionPoE2Export = new("SectionControl"):SectionControl({ "TOPLEFT", self.controls.sectionBuild, "BOTTOMLEFT", true }, { 0, 26, 650, 390 }, "게임 내 빌드 플래너")
++	self.controls.poe2ExportDesc = new("LabelControl"):LabelControl({"TOPLEFT",self.controls.sectionPoE2Export,"TOPLEFT"}, {6, 14, 0, 16}, "^7게임에서 사용할 .build 파일을 만들거나 불러옵니다.")
++	self.controls.poe2ExportDesc2 = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.poe2ExportDesc, "BOTTOMLEFT" }, { 0, 2, 0, 14 }, "^8파일 하나에 패시브 트리, 스킬 세트, 장비 세트를 각각 하나씩 저장합니다.")
+ 
+-	self.controls.buildPlannerBuildName = new("EditControl"):EditControl({ "TOPLEFT", self.controls.poe2ExportDesc2, "BOTTOMLEFT" }, { 0, 8, 200, 20 }, nil, "Build name", nil, nil, function()
++	self.controls.buildPlannerBuildName = new("EditControl"):EditControl({ "TOPLEFT", self.controls.poe2ExportDesc2, "BOTTOMLEFT" }, { 0, 8, 200, 20 }, nil, "빌드 이름", nil, nil, function()
+ 		updateBuildPlannerPath()
+ 	end)
+ 	self.controls.buildPlannerBuildName:SetPlaceholder("Unnamed Build")
+-	self.controls.buildPlannerAuthorName = new("EditControl"):EditControl({"LEFT",self.controls.buildPlannerBuildName,"RIGHT"}, {8, 0, 200, 20}, nil, "Author name", nil, nil)
++	self.controls.buildPlannerAuthorName = new("EditControl"):EditControl({"LEFT",self.controls.buildPlannerBuildName,"RIGHT"}, {8, 0, 200, 20}, nil, "작성자", nil, nil)
+ 	self.controls.buildPlannerAuthorName:SetPlaceholder("Author")
+ 	self.controls.buildPlannerTreeLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.buildPlannerBuildName, "BOTTOMLEFT" }, { 0, 8, 0, 16 }, "^7Tree")
+ 	self.controls.buildPlannerSkillLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.buildPlannerBuildName, "BOTTOMLEFT" }, { 188, 8, 0, 16 }, "^7Skill")
+@@ -382,25 +381,25 @@ function ImportTabClass:ImportTab(build)
+ 	self.controls.buildPlannerItemSet = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.buildPlannerSkillSet, "RIGHT" }, { 8, 0, 180, 20 }, {}, function(index, value)
+ 		self.exportItemSetId = value.key
+ 	end, "^7Which item set to export")
+-	self.controls.buildPlannerUseGeneratedItemText = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", self.controls.buildPlannerSpec, "BOTTOMLEFT" }, { 0, 2, 18 }, "Generated text for empty item notes", function()
++	self.controls.buildPlannerUseGeneratedItemText = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", self.controls.buildPlannerSpec, "BOTTOMLEFT" }, { 0, 2, 18 }, "빈 장비 메모 자동 작성", function()
+ 		self.build.modFlag = true
+ 	end, "^7For items without a note, generate a note that contains the current mods, item name and item base", true)
+ 	self.controls.buildPlannerUseGeneratedItemText.labelRight = true
+ 	self:RefreshBuildPlannerSets()
+ 
+-	self.controls.buildPlannerDescLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.buildPlannerSpec, "BOTTOMLEFT" }, { 0, 28, 0, 16 }, "^7Description:")
++	self.controls.buildPlannerDescLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.buildPlannerSpec, "BOTTOMLEFT" }, { 0, 28, 0, 16 }, "^7설명")
+ 	self.controls.buildPlannerDescription = new("EditControl"):EditControl({"TOPLEFT",self.controls.buildPlannerDescLabel,"BOTTOMLEFT"}, {0, 8, 560, 64}, "", nil, "^%C\t\n", nil, nil, 16)
+ 	self.controls.poe2ExportPath = new("EditControl"):EditControl({ "TOPLEFT", self.controls.buildPlannerDescription, "BOTTOMLEFT" }, { 0, 8, 560, 20 }, BuildExportPoE2.BuildPath(self.controls.buildPlannerBuildName.placeholder), "Path", nil, 260)
+ 	updateBuildPlannerPath()
+ 	self.controls.poe2ExportPath.shown = function() return self.controls.poe2ExportShowPath.state end
+ 	self.controls.poe2ExportPathDisplay = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.buildPlannerDescription, "BOTTOMLEFT" }, { 0, 10, 0, 16 }, function()
+-		return "^8Save location: " .. BuildExportPoE2.DisplayPath(self.controls.poe2ExportPath.buf)
++		return "^8저장 위치  " .. BuildExportPoE2.DisplayPath(self.controls.poe2ExportPath.buf)
+ 	end)
+ 	self.controls.poe2ExportPathDisplay.shown = function() return not self.controls.poe2ExportShowPath.state end
+ 	local function displayPath(path)
+ 		return self.controls.poe2ExportShowPath.state and path or BuildExportPoE2.DisplayPath(path)
+ 	end
+-	self.controls.poe2ExportOpenFolder = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.buildPlannerDescription, "BOTTOMLEFT" }, { 0, 36, 110, 20 }, "Open Folder", function()
++	self.controls.poe2ExportOpenFolder = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.buildPlannerDescription, "BOTTOMLEFT" }, { 0, 36, 110, 20 }, "폴더 열기", function()
+ 		local path = self.controls.poe2ExportPath.buf
+ 		local directory = path:match("^(.*[/\\])") or "."
+ 		local err = OpenURL(directory)
+@@ -409,8 +408,8 @@ function ImportTabClass:ImportTab(build)
+ 		end
+ 	end)
+ 	self.controls.poe2ExportOpenFolder.tooltipText = "^7Open the build planner save folder."
+-	self.controls.poe2ExportShowPath = new("CheckBoxControl"):CheckBoxControl({ "LEFT", self.controls.poe2ExportOpenFolder, "RIGHT" }, { 120, 1, 18 }, "Show full path", nil, "^7Reveal the editable absolute save path.", false)
+-	self.controls.poe2ExportSave = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.buildPlannerDescription, "BOTTOMLEFT" }, { 0, 64, 140, 20 }, "Export Selected Sets", function()
++	self.controls.poe2ExportShowPath = new("CheckBoxControl"):CheckBoxControl({ "LEFT", self.controls.poe2ExportOpenFolder, "RIGHT" }, { 120, 1, 18 }, "전체 경로 표시", nil, "^7Reveal the editable absolute save path.", false)
++	self.controls.poe2ExportSave = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.buildPlannerDescription, "BOTTOMLEFT" }, { 0, 64, 140, 20 }, "선택한 세트 저장", function()
+ 		local path = self.controls.poe2ExportPath.buf
+ 		local function doWrite()
+ 			local ok, err = BuildExportPoE2.WriteFile(self.build, path, self:GetBuildPlannerMetadata(), {
+@@ -438,7 +437,7 @@ function ImportTabClass:ImportTab(build)
+ 		return self.controls.poe2ExportPath.buf and self.controls.poe2ExportPath.buf ~= ""
+ 	end
+ 	self.controls.poe2ExportSave.tooltipText = "^7Writes a single file containing the three sets picked above."
+-	self.controls.poe2ExportSaveAll = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.poe2ExportSave, "RIGHT" }, { 8, 0, 140, 20 }, "Export All Loadouts", function()
++	self.controls.poe2ExportSaveAll = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.poe2ExportSave, "RIGHT" }, { 8, 0, 140, 20 }, "모든 세트 저장", function()
+ 		local path = self.controls.poe2ExportPath.buf
+ 		local loadouts = BuildExportPoE2.GetLoadouts(self.build)
+ 		local function doWrite()
+@@ -477,19 +476,19 @@ function ImportTabClass:ImportTab(build)
+ 	end
+ 	self.controls.poe2ExportSaveAll.tooltipText = "^7Exports one file per loadout. The loadout name is appended to each filename."
+ 
+-	self.controls.poe2ImportLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.poe2ExportSave, "BOTTOMLEFT" }, { 0, 12, 0, 16 }, "^7Import a passive tree or skills from a .build file in the save folder:")
++	self.controls.poe2ImportLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.poe2ExportSave, "BOTTOMLEFT" }, { 0, 12, 0, 16 }, "^7저장한 .build 파일에서 트리 또는 스킬 가져오기")
+ 	self.controls.poe2ImportFile = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.poe2ImportLabel, "BOTTOMLEFT" }, { 0, 4, 360, 20 }, {}, nil, "^7.build files in the save folder")
+ 	self.controls.poe2ImportRefresh = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.poe2ImportFile, "RIGHT" }, { 8, 0, 70, 20 }, "Refresh", function()
+ 		self:RefreshBuildPlannerFiles()
+ 	end)
+-	self.controls.poe2ImportGo = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.poe2ImportRefresh, "RIGHT" }, { 8, 0, 80, 20 }, "Import Tree", function()
++	self.controls.poe2ImportGo = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.poe2ImportRefresh, "RIGHT" }, { 8, 0, 80, 20 }, "트리 적용", function()
+ 		self:ImportBuildPlannerTree(self.controls.poe2ImportFile:GetSelValue().path)
+ 	end)
+ 	self.controls.poe2ImportGo.enabled = function()
+ 		return self.controls.poe2ImportFile:GetSelValue() ~= nil
+ 	end
+ 	self.controls.poe2ImportGo.tooltipText = "^7Adds the file's passive tree to this build as a new tree."
+-	self.controls.poe2ImportSkills = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.poe2ImportGo, "RIGHT" }, { 8, 0, 90, 20 }, "Import Skills", function()
++	self.controls.poe2ImportSkills = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.poe2ImportGo, "RIGHT" }, { 8, 0, 90, 20 }, "스킬 적용", function()
+ 		self:ImportBuildPlannerSkills(self.controls.poe2ImportFile:GetSelValue().path)
+ 	end)
+ 	self.controls.poe2ImportSkills.enabled = self.controls.poe2ImportGo.enabled
+@@ -614,27 +613,18 @@ function ImportTabClass:RefreshBuildPlannerSets()
+ 	self.controls.buildPlannerItemSet:SetSel(1)
+ end
+ function ImportTabClass:RefreshAuthStatus()
+-	main.api:ValidateAuth(function(valid, updateSettings)
+-			if valid then
+-				if self.charImportMode == "AUTHENTICATION" then
+-					self.charImportMode = "GETACCOUNTNAME"
+-					self.charImportStatus = "Authenticated"
+-				end
+-				if updateSettings then
+-					self:SaveApiSettings()
+-				end
+-			else
+-				self.charImportMode = "AUTHENTICATION"
+-				self.charImportStatus = colorCodes.WARNING.."Not authenticated"
+-			end
+-		end)
+-end
+-
+-function ImportTabClass:SaveApiSettings()
+-	main.lastToken = main.api.authToken
+-	main.lastRefreshToken = main.api.refreshToken
+-	main.tokenExpiry = main.api.tokenExpiry
+-	main:SaveSettings()
++	if main.api.pending then return end
++	main.api:ValidateAuth(function(valid)
++		if not valid or self.sessionGeneration ~= main.api.generation then
++			self.lastCharList = nil
++			wipeTable(self.controls.charSelect.list)
++			wipeTable(self.controls.charSelectLeague.list)
++			self.controls.charSelect.selIndex, self.controls.charSelectLeague.selIndex = 1, 1
++			self.charImportMode = valid and "GETACCOUNTNAME" or "AUTHENTICATION"
++			self.charImportStatus = valid and "인증 완료" or colorCodes.WARNING.."로그인 필요"
++			self.sessionGeneration = main.api.generation
++		end
++	end)
+ end
+ 
+ function ImportTabClass:Load(xml, fileName)
+@@ -676,19 +666,36 @@ function ImportTabClass:Save(xml)
+ end
+ 
+ function ImportTabClass:Draw(viewPort, inputEvents)
++	if self.sessionGeneration ~= main.api.generation then self:RefreshAuthStatus() end
+ 	self.x = viewPort.x
+ 	self.y = viewPort.y
+ 	self.width = viewPort.width
+ 	self.height = viewPort.height
+ 
++	local wide = viewPort.width >= 1370
++	local scroll, left, right = self.controls.scroll, self.controls.sectionCharImport, self.controls.sectionPoE2Export
++	local charHeight = left:GetProperty("height")
++	scroll.height = viewPort.height
++	scroll:SetContentDimension(wide and math.max(438, charHeight + 262) or charHeight + 674, viewPort.height)
++	if wide then
++		right:SetAnchor("TOPLEFT",left,"TOPRIGHT",22,0)
++	else
++		right:SetAnchor("TOPLEFT",self.controls.sectionBuild,"BOTTOMLEFT",0,26)
++	end
+ 	self:ProcessControlsInput(inputEvents, viewPort)
+-
++	for _, event in ipairs(inputEvents) do
++		if event.type == "KeyUp" and (scroll:IsScrollDownKey(event.key) or scroll:IsScrollUpKey(event.key)) then
++			scroll:OnKeyUp(event.key)
++		end
++	end
++	left.y = 24 - scroll.offset
+ 	main:DrawBackground(viewPort)
+ 
+ 	self:DrawControls(viewPort)
+ end
+ 
+ function ImportTabClass:DownloadCharacterList()
++	self.sessionGeneration = main.api.generation
+ 	function FindMatchingStandardLeague(league)
+ 		-- Find a Standard league name for a given league name
+ 		-- Reference https://api.pathofexile.com/league?realm=pc
+@@ -707,30 +714,28 @@ function ImportTabClass:DownloadCharacterList()
+ 	end
+ 
+ 	self.charImportMode = "DOWNLOADCHARLIST"
+-	self.charImportStatus = "Retrieving character list..."
++	self.charImportStatus = "캐릭터 목록을 가져오는 중입니다."
+ 	local realm = realmList[self.controls.accountRealm.selIndex]
+-	main.api:DownloadCharacterList(realm.realmCode, function(body, errMsg, updateSettings)
+-		if updateSettings then
+-			self:SaveApiSettings()
+-		end
++	main.api:DownloadCharacterList(realm.realmCode, function(body, errMsg)
++		if self.sessionGeneration ~= main.api.generation then return self:RefreshAuthStatus() end
+ 		if errMsg == main.api.ERROR_NO_AUTH then
+ 			self.charImportMode = "AUTHENTICATION"
+-			self.charImportStatus = colorCodes.WARNING.."Not authenticated"
++			self.charImportStatus = colorCodes.WARNING.."다시 로그인해 주세요."
+ 			return
+ 		elseif errMsg == "Response code: 401" then
+ 			self.charImportStatus = colorCodes.NEGATIVE.."Sign-in is required."
+-			self.charImportMode = "GETSESSIONID"
++			self.charImportMode = "GETACCOUNTNAME"
+ 			return
+ 		elseif errMsg == "Response code: 403" then
+-			self.charImportStatus = colorCodes.NEGATIVE.."Account profile is private."
+-			self.charImportMode = "GETSESSIONID"
++			self.charImportStatus = colorCodes.NEGATIVE.."캐릭터 조회가 거부되었습니다. 계정과 권한을 확인하세요. (403)"
++			self.charImportMode = "GETACCOUNTNAME"
+ 			return
+ 		elseif errMsg == "Response code: 404" then
+ 			self.charImportStatus = colorCodes.NEGATIVE.."Account name is incorrect."
+ 			self.charImportMode = "GETACCOUNTNAME"
+ 			return
+ 		elseif errMsg == "Response code: 429" then
+-			self.charImportStatus = function() return colorCodes.NEGATIVE.."Requests are being sent too fast, try again in " .. tostring(m_max(0, body - os.time())) .. " seconds." end
++			self.charImportStatus = function() return colorCodes.NEGATIVE.."요청이 너무 많습니다. " .. tostring(m_max(0, body - os.time())) .. "초 후 다시 시도하세요." end
+ 			self.charImportMode = "GETACCOUNTNAME"
+ 			return
+ 		elseif errMsg then
+@@ -739,20 +744,27 @@ function ImportTabClass:DownloadCharacterList()
+ 			return
+ 		end
+ 		local charList, _pos, errDecode = dkjson.decode(body)
+-		if errDecode then
+-			self.charImportStatus = colorCodes.NEGATIVE.."Error processing character list, try again later"
++		if errDecode or type(charList) ~= "table" or type(charList.characters) ~= "table" then
++			self.charImportStatus = colorCodes.NEGATIVE.."캐릭터 목록을 읽을 수 없습니다."
+ 			self.charImportMode = "GETACCOUNTNAME"
+ 			return
+ 		end
+ 		charList = charList.characters
+ 		--ConPrintTable(charList)
++		for _, item in ipairs(charList) do
++			if type(item) ~= "table" or type(item.name) ~= "string" or type(item.league) ~= "string" or type(item.class) ~= "string" then
++				self.charImportStatus = colorCodes.NEGATIVE.."목록에 잘못된 캐릭터 정보가 있습니다."
++				self.charImportMode = "GETACCOUNTNAME"
++				return
++			end
++		end
+ 		if #charList == 0 then
+-			self.charImportStatus = colorCodes.NEGATIVE.."The account has no characters to import."
++			self.charImportStatus = colorCodes.NEGATIVE.."계정에 가져올 캐릭터가 없습니다."
+ 			self.charImportMode = "GETACCOUNTNAME"
+ 			return
+ 		end
+ 
+-		self.charImportStatus = "Character list successfully retrieved."
++		self.charImportStatus = "캐릭터를 선택하세요."
+ 		self.charImportMode = "SELECTCHAR"
+ 		self.lastRealm = realm.id
+ 		main.lastRealm = realm.id
+@@ -767,7 +779,7 @@ function ImportTabClass:DownloadCharacterList()
+ 			end
+ 		end
+ 		table.sort(leagueList)
+-		charSelectLeague = self.controls.charSelectLeague
++		local charSelectLeague = self.controls.charSelectLeague
+ 		wipeTable(self.controls.charSelectLeague.list)
+ 		for _, league in ipairs(leagueList) do
+ 			t_insert(self.controls.charSelectLeague.list, {
+@@ -850,22 +862,20 @@ end
+ 
+ function ImportTabClass:DownloadCharacter(callback)
+ 	self.charImportMode = "IMPORTING"
+-	self.charImportStatus = "Retrieving character data..."
++	self.charImportStatus = "캐릭터를 가져오는 중입니다."
+ 	local realm = realmList[self.controls.accountRealm.selIndex]
+ 	local charSelect = self.controls.charSelect
+ 	local charData = charSelect.list[charSelect.selIndex].char
+-	main.api:DownloadCharacter(realm.realmCode, charData.name, function(body, errMsg, updateSettings)
++	main.api:DownloadCharacter(realm.realmCode, charData.name, function(body, errMsg)
+ 		self.charImportMode = "SELECTCHAR"
+-		if updateSettings then
+-			self:SaveApiSettings()
+-		end
++		if self.sessionGeneration ~= main.api.generation then return self:RefreshAuthStatus() end
+ 		if errMsg then
+ 			if errMsg == main.api.ERROR_NO_AUTH then
+ 				self.charImportMode = "AUTHENTICATION"
+-				self.charImportStatus = colorCodes.WARNING.."Not authenticated"
++				self.charImportStatus = colorCodes.WARNING.."다시 로그인해 주세요."
+ 				return
+ 			elseif errMsg == "Response code: 429" then
+-				self.charImportStatus = function() return colorCodes.NEGATIVE.."Requests are being sent too fast, try again in " .. tostring(m_max(0, body - os.time())) .. " seconds." end
++				self.charImportStatus = function() return colorCodes.NEGATIVE.."요청이 너무 많습니다. " .. tostring(m_max(0, body - os.time())) .. "초 후 다시 시도하세요." end
+ 				self.charImportMode = "GETACCOUNTNAME"
+ 				return
+ 			else
+@@ -878,7 +888,7 @@ function ImportTabClass:DownloadCharacter(callback)
+ 		end
+ 		self.lastCharacterHash = common.sha1(charData.name)
+ 		if not self.lastLeague then
+-			self.lastLeague = charSelectLeague:GetSelValueByKey("league")
++			self.lastLeague = self.controls.charSelectLeague:GetSelValueByKey("league")
+ 		end
+ 		--local out = io.open("get-passive-skills.json", "w")
+ 		--out:write(json)
+@@ -888,11 +898,18 @@ function ImportTabClass:DownloadCharacter(callback)
+ 		--writeLuaTable(out, charPassiveData, 1)
+ 		--out:close()
+ 
+-		if errParsing then
+-			self.charImportStatus = colorCodes.NEGATIVE.."Error processing character data, try again later."
++		if errParsing or type(fullCharData) ~= "table" or type(fullCharData.character) ~= "table"
++				or fullCharData.character.name ~= charData.name or type(fullCharData.character.passives) ~= "table"
++				or type(fullCharData.character.equipment) ~= "table" then
++			self.charImportStatus = colorCodes.NEGATIVE.."캐릭터 정보를 읽을 수 없습니다."
+ 			return
+ 		end
+ 		fullCharData = fullCharData.character
++		fullCharData.jewels = fullCharData.jewels or {}
++		fullCharData.skills = fullCharData.skills or {}
++		for _, key in ipairs({ "hashes", "specialisations", "skill_overrides", "quest_stats", "jewel_data" }) do
++			fullCharData.passives[key] = fullCharData.passives[key] or {}
++		end
+ 		charSelect.list[charSelect.selIndex].char = fullCharData
+ 		callback(fullCharData)
+ 	end)
+@@ -937,8 +954,9 @@ function ImportTabClass:ImportQuestRewardConfig(questStats)
+ end
+ 
+ function ImportTabClass:ImportPassiveTreeAndJewels(charData)
++	if type(charData.league) == "string" and charData.league ~= "" then self.lastLeague = charData.league end
+ 	local charPassiveData = charData.passives
+-	self.charImportStatus = colorCodes.POSITIVE.."Passive tree and jewels successfully imported."
++	self.charImportStatus = colorCodes.POSITIVE.."패시브 트리와 주얼을 가져왔습니다."
+ 	self.build.spec.jewel_data = copyTable(charPassiveData.jewel_data)
+ 	--ConPrintTable(charPassiveData)
+ 	if self.controls.charImportTreeClearJewels.state then
+@@ -1119,6 +1137,7 @@ local function applySocketGroupReimportState(socketGroup, state)
+ end
+ 
+ function ImportTabClass:ImportItemsAndSkills(charData)
++	if type(charData.league) == "string" and charData.league ~= "" then self.lastLeague = charData.league end
+ 	local charItemData = charData.equipment
+ 	if self.controls.charImportItemsClearItems.state then
+ 		for _, slot in pairs(self.build.itemsTab.slots) do
+@@ -1155,7 +1174,7 @@ function ImportTabClass:ImportItemsAndSkills(charData)
+ 		self.build.skillsTab.controls.groupList.selValue = nil
+ 		self.build.skillsTab:SetDisplayGroup()
+ 	end
+-	self.charImportStatus = colorCodes.POSITIVE.."Items and skills successfully imported."
++	self.charImportStatus = colorCodes.POSITIVE.."장비와 스킬을 가져왔습니다."
+ 	--ConPrintTable(charItemData)
+ 	for _, itemData in ipairs(charItemData) do
+ 		self:ImportItem(itemData)
+diff --git a/src/Classes/ItemListControl.lua b/src/Classes/ItemListControl.lua
+index d9d9107..adc0667 100644
+--- a/src/Classes/ItemListControl.lua
++++ b/src/Classes/ItemListControl.lua
+@@ -15,7 +15,8 @@ local ItemListClass = newClass("ItemListControl", "ListControl")
+ ---@param itemsTab ItemsTab
+ ---@param forceTooltip boolean?
+ function ItemListClass:ItemListControl(anchor, rect, itemsTab, forceTooltip)
+-	self:ListControl(anchor, rect, 16, "VERTICAL", true, itemsTab.itemOrderList, forceTooltip)
++	self.cardRows = "ITEMS"
++	self:ListControl(anchor, rect, 26, "VERTICAL", true, itemsTab.itemOrderList, forceTooltip)
+ 	self.itemsTab = itemsTab
+ 	self.defaultText = "^x7F7F7FThis is the list of items that have been added to this build.\nYou can add items to this list by dragging them from\none of the other lists, or by clicking 'Add to build' when\nviewing an item."
+ 	self.dragTargetList = { }
+diff --git a/src/Classes/ItemSlotControl.lua b/src/Classes/ItemSlotControl.lua
+index f9b8b93..285f6d4 100644
+--- a/src/Classes/ItemSlotControl.lua
++++ b/src/Classes/ItemSlotControl.lua
+@@ -20,7 +20,7 @@ local ItemSlotClass = newClass("ItemSlotControl", "DropDownControl")
+ ---@param slotLabel? string
+ ---@param nodeId integer?
+ function ItemSlotClass:ItemSlotControl(anchor, x, y, itemsTab, slotName, slotLabel, nodeId)
+-	self:DropDownControl(anchor, {x, y, 310, 20}, { }, function(index, value)
++	self:DropDownControl(anchor, {x, y + 2, 310, 24}, { }, function(index, value)
+ 		if self.items[index] ~= self.selItemId then
+ 			self:SetSelItemId(self.items[index])
+ 			itemsTab:PopulateSlots()
+@@ -183,7 +183,10 @@ end
+ function ItemSlotClass:Draw(viewPort)
+ 	local x, y = self:GetPos()
+ 	local width, height = self:GetSize()
+-	DrawString(x + self.labelOffset, y + 2, "RIGHT_X", height - 4, "VAR", "^7"..self.label..":")
++	local label = self.label:gsub("^Ring ", "반지 "):gsub("^Charm ", "호신부 "):gsub("^Flask ", "플라스크 ")
++	DrawString(x + self.labelOffset - 3, y + 4, "RIGHT_X", 15, "VAR", "^xBAC6D5"..label)
++	local item = self.itemsTab.items[self.selItemId]
++	self.equipmentIcon = item and self.itemsTab:GetItemIcon(item)
+ 	self.DropDownControl:Draw(viewPort)
+ 	self:DrawControls(viewPort)
+ 	if not main.popups[1] and self.nodeId and (self.dropped or (self:IsMouseOver() and (self.otherDragSource or not self.itemsTab.selControl))) then
+diff --git a/src/Classes/ListControl.lua b/src/Classes/ListControl.lua
+index fdbd80c..9a2a438 100644
+--- a/src/Classes/ListControl.lua
++++ b/src/Classes/ListControl.lua
+@@ -197,19 +197,19 @@ function ListClass:Draw(viewPort, noTooltip)
+ 	elseif self.hasFocus then
+ 		SetDrawColor(1, 1, 1)
+ 	else
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(BuildUI.line)
+ 	end
+-	DrawImage(nil, x, y, width, height)
++	BuildUI.round(x,y,width,height,6)
+ 	if self.otherDragSource and not self.CanDragToValue then
+ 		SetDrawColor(0, 0.05, 0)
+ 	else
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor(BuildUI.ink)
+ 	end
+-	DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
++	BuildUI.round(x+1,y+1,width-2,height-2,5)
+ 	self:DrawControls(viewPort, (noTooltip and not self.forceTooltip) and self)
+ 
+ 	SetViewport(x + 2, y + 2,  self.scroll and width - 20 or width, height - 4 - (self.scroll and self.scrollH and 16 or 0))
+-	local textOffsetY = self.showRowSeparators and 2 or 0
++	local textOffsetY = self.cardRows and m_floor((rowHeight-16)/2) or self.showRowSeparators and 2 or 0
+ 	local textHeight = rowHeight - textOffsetY * 2
+ 	local ttIndex, ttValue, ttX, ttY, ttWidth
+ 	local minIndex = m_floor(scrollOffsetV / rowHeight + 1)
+@@ -226,7 +226,7 @@ function ListClass:Draw(viewPort, noTooltip)
+ 			local value = list[index]
+ 			local text = self:GetRowValue(colIndex, index, value)
+ 			local icon = self.GetRowIcon and self:GetRowIcon(colIndex, index, value)
+-			local textX = (icon or self.reserveIconSpace) and 18 or 0
++			local textX = self.cardRows and 32 or (icon or self.reserveIconSpace) and 18 or 0
+ 			local textWidth = DrawStringWidth(textHeight, colFont, text)
+ 			if textWidth > colWidth - textX - 2 then
+ 				local clipIndex = DrawStringCursorIndex(textHeight, colFont, text, colWidth - textX - clipWidth - 2, 0)
+@@ -242,7 +242,16 @@ function ListClass:Draw(viewPort, noTooltip)
+ 					ttWidth = m_max(textX + textWidth + 8, relX - colOffset)
+ 				end
+ 			end
+-			if self.showRowSeparators then
++			if self.cardRows then
++				local selected = value == self.selValue
++				local active = value == ttValue
++				SetDrawColor(selected and BuildUI.active or active and BuildUI.elevated or index%2==0 and BuildUI.panel or BuildUI.ink)
++				BuildUI.round(colOffset+1,lineY+1,colWidth-2,rowHeight-2,4)
++				if selected then
++					SetDrawColor(BuildUI.gold)
++					DrawImage(nil,colOffset+1,lineY+4,2,rowHeight-8)
++				end
++			elseif self.showRowSeparators then
+ 				if self.hasFocus and value == self.selValue then
+ 					SetDrawColor(1, 1, 1)
+ 				elseif value == ttValue then
+@@ -282,7 +291,11 @@ function ListClass:Draw(viewPort, noTooltip)
+ 			end
+ 			-- TODO: handle icon size properly, for now assume they are 16x16
+ 			if icon then
+-				DrawImage(icon, colOffset, lineY, 16, 16)
++				DrawImage(icon, colOffset+(self.cardRows and 8 or 0), lineY+textOffsetY, 16, 16)
++			elseif self.cardRows then
++				SetDrawColor(value==self.selValue and BuildUI.gold or BuildUI.muted)
++				BuildUI.icon(self.cardRows,colOffset+8,lineY+textOffsetY)
++				SetDrawColor(BuildUI.text)
+ 			end
+ 			DrawString(colOffset + textX, lineY + textOffsetY, "LEFT", textHeight, colFont, text)
+ 		end
+diff --git a/src/Classes/PassiveTree.lua b/src/Classes/PassiveTree.lua
+index f4a89ca..d3614b5 100644
+--- a/src/Classes/PassiveTree.lua
++++ b/src/Classes/PassiveTree.lua
+@@ -208,6 +208,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+ 	self.masteryEffects = { }
+ 	local nodeMap = { }
+ 	for _, n in pairs(self.nodes) do
++		if launch.bootStep then launch.bootStep() end
+ 		---@class Node
+ 		local node = n
+ 		node.id = node.skill
+@@ -305,6 +306,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+ 	-- Pregenerate the polygons for the node connector lines
+ 	self.connectors = { }
+ 	for _, node in pairs(self.nodes) do
++		if launch.bootStep then launch.bootStep() end
+ 		for _, connection in pairs(node.connections or {}) do
+ 			local otherId = connection.id
+ 			local other = nodeMap[otherId]
+@@ -369,6 +371,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+ 
+ 	-- Precalculate the lists of nodes that are within each radius of each socket
+ 	for nodeId, socket in pairs(self.sockets) do
++		if launch.bootStep then launch.bootStep() end
+ 		if socket.name == "Charm Socket" then
+ 			socket.charmSocket = true
+ 		elseif not socket.containJewelSocket and not socket.noRadius then
+@@ -399,6 +402,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+ 	end
+ 
+ 	for name, keystone in pairs(self.keystoneMap) do
++		if launch.bootStep then launch.bootStep() end
+ 		if not keystone.nodesInRadius then
+ 			keystone.nodesInRadius = { }
+ 			for radiusIndex, _ in ipairs(data.jewelRadius) do
+@@ -438,6 +442,7 @@ function PassiveTreeClass:PassiveTree(treeVersion)
+ 	
+ 	-- Build ModList for legion jewels
+ 	for _, node in pairs(self.legion.nodes) do
++		if launch.bootStep then launch.bootStep() end
+ 		-- Determine node type
+ 		if node.m then
+ 			node.type = "Mastery"
+@@ -640,6 +645,7 @@ function PassiveTreeClass:LoadImage(imgName, data, ...)
+ 	data.handle = NewImageHandle()
+ 	data.handle:Load("TreeData/"..self.treeVersion.."/"..imgName, ...)
+ 	data.width, data.height = data.handle:ImageSize()
++	if launch.bootStep then launch.bootStep() end
+ end
+ 
+ -- Generate the quad used to render the line between the two given nodes
+diff --git a/src/Classes/PoEAPI.lua b/src/Classes/PoEAPI.lua
+index cf07ce1..09948bf 100644
+--- a/src/Classes/PoEAPI.lua
++++ b/src/Classes/PoEAPI.lua
+@@ -1,184 +1,141 @@
+ local base64 = require("base64")
+ local sha = require("sha2")
+-local dkjson = require "dkjson"
++local dkjson = require("dkjson")
+ 
+-local scopesOAuth = {
+-	"account:profile",
+-	"account:leagues",
+-	"account:characters",
+-	"account:trade"
++-- PoB's native authorization-code flow. Never accept a provider URL from a build file.
++local providers = {
++	ggg = { origin = "https://www.pathofexile.com", scope = "account:profile account:leagues account:characters account:trade" },
++	kakao = { origin = "https://poe.kakaogames.com", scope = "account:characters" },
+ }
+ 
+-local filename = "poe_api_response.json"
+-
+----@class PoEAPI
+-local PoEAPIClass = newClass("PoEAPI")
+-
+-function PoEAPIClass:PoEAPI(authToken, refreshToken, tokenExpiry)
+-	self.retries = 0
+-	self.authToken = authToken
+-	self.refreshToken = refreshToken
+-	self.tokenExpiry = tokenExpiry or 0
+-	self.baseUrl = "https://api.pathofexile.com"
+-	self.rateLimiter = new("TradeQueryRateLimiter"):TradeQueryRateLimiter()
+-
+-	self.ERROR_NO_AUTH = "No auth token"
+-	return self
++local function encode(value)
++	return (value:gsub("([^A-Za-z0-9._~-])", function(c) return string.format("%%%02X", c:byte()) end))
+ end
+ 
++local function base64url(raw)
++	return (base64.encode(raw):gsub("%+", "-"):gsub("/", "_"):gsub("=+$", ""))
++end
+ 
+---- @param callback fun(valid: bool, updateSettings: bool)
+-function PoEAPIClass:ValidateAuth(callback)
+-	-- make a call for profile if not error we are good
+-	-- if error 401 then try to recreate the token with 
+-	if self.authToken and self.refreshToken and self.tokenExpiry then
+-		ConPrintf("Validating auth token")
+-		if self.tokenExpiry < os.time() then
+-			ConPrintf("Auth token expired")
+-			-- here recreate the token with the refresh_token
+-			local formText = "client_id=pob&grant_type=refresh_token&refresh_token=" .. self.refreshToken
+-			launch:DownloadPage("https://www.pathofexile.com/oauth/token", function (response, errMsg)
+-				ConPrintf("Recreating auth token")
+-				if errMsg then
+-					ConPrintf("Failed to recreate auth token: %s", errMsg)
+-					callback(false, false)
+-					return
+-				end
+-				local responseLua = dkjson.decode(response.body)
+-				self.authToken = responseLua.access_token
+-				self.refreshToken = responseLua.refresh_token
+-				self.tokenExpiry = os.time() + responseLua.expires_in
+-				self.retries = 0
+-				callback(true, true)
+-			end, { body = formText })
+-		else
+-			callback(true, false)
++local windowsCrypto
++local function nonce()
++	if jit and jit.os == "Windows" then
++		local ffi = require("ffi")
++		local bytes = ffi.new("unsigned char[32]")
++		if not windowsCrypto then
++			ffi.cdef[[long BCryptGenRandom(void*, unsigned char*, unsigned long, unsigned long);]]
++			windowsCrypto = ffi.load("bcrypt")
+ 		end
+-	else
+-		callback(false, false)
++		if windowsCrypto.BCryptGenRandom(nil, bytes, 32, 2) ~= 0 then return end
++		return base64url(ffi.string(bytes, 32))
+ 	end
++	local random = io.open("/dev/urandom", "rb")
++	if not random then return end
++	local bytes = random:read(32)
++	random:close()
++	if bytes and #bytes == 32 then return base64url(bytes) end
+ end
+ 
++---@class PoEAPI
++local PoEAPIClass = newClass("PoEAPI")
+ 
+---- @param secret string
+-local function base64_encode(secret)
+-	return base64.encode(secret):gsub("+","-"):gsub("/","_"):gsub("=$", "")
++function PoEAPIClass:PoEAPI()
++	self.rateLimiter = new("TradeQueryRateLimiter"):TradeQueryRateLimiter()
++	self.ERROR_NO_AUTH = "No auth token"
++	self.generation = 0
++	return self
+ end
+ 
+---- resets current authorization details
++-- Only the current PoB process owns an access token. Never resume or refresh it.
+ function PoEAPIClass:ResetDetails()
+-	self.authToken = nil
+-	self.refreshToken = nil
+-	self.tokenExpiry = nil
+-	self:UpdateMain()
++	self.generation = self.generation + 1
++	local listener = self.listener
++	self.listener = nil
++	if listener and IsSubScriptRunning and IsSubScriptRunning(listener) then
++		AbortSubScript(listener)
++		launch.subScripts[listener] = nil
++	end
++	self.pending, self.provider, self.authToken, self.tokenExpiry = nil, nil, nil, nil
+ end
+ 
+---- updates main so that API details are saved across restarts
+-function PoEAPIClass:UpdateMain()
+-	main.lastToken = self.authToken
+-	main.lastRefreshToken = self.refreshToken
+-	main.tokenExpiry = self.tokenExpiry
+-	main:SaveSettings()
++function PoEAPIClass:ValidateAuth(callback)
++	if self.authToken and os.time() >= self.tokenExpiry then self:ResetDetails() end
++	callback(self.authToken ~= nil, false)
+ end
+ 
+---- @param callback fun(response: table?, errCode: string?, updateSettings: boolean)
+-function PoEAPIClass:FetchAuthToken(callback)
+-	math.randomseed(os.time())
+-	local secret = math.random(2^32-1)
+-	local code_verifier = base64_encode(tostring(secret))
+-	local code_challenge = base64_encode(sha.hex_to_bin(sha.sha256(code_verifier)))
+-
+-	-- 16 character hex string
+-	local initialState = string.gsub('xxxxxxxxxxxxxxxx', 'x', function()
+-		return string.format('%x', math.random(0, 0xf))
+-	end)
+-
+-	local authUrl = string.format(
+-		"https://www.pathofexile.com/oauth/authorize?client_id=pob&response_type=code&scope=%s&state=%s&code_challenge=%s&code_challenge_method=S256"
+-		,table.concat(scopesOAuth, "%20")
+-		,initialState
+-		,code_challenge
+-	)
++function PoEAPIClass:TradeToken()
++	if self.provider == "ggg" and self.tokenExpiry > os.time() then return self.authToken end
++end
+ 
++function PoEAPIClass:FetchAuthToken(callback, provider)
++	provider = provider or "ggg"
++	local config = providers[provider]
++	if not config or self.pending then return callback(nil, "로그인 요청을 확인해 주세요.") end
++	self:ResetDetails()
++	local generation = self.generation
++	local verifier, state = nonce(), nonce()
++	if not verifier or not state then return callback(nil, "보안 난수를 만들지 못했습니다.") end
++	local challenge = base64url(sha.hex_to_bin(sha.sha256(verifier)))
++	local url = config.origin .. "/oauth/authorize?client_id=pob&response_type=code&scope=" .. encode(config.scope)
++		.. "&state=" .. state .. "&code_challenge=" .. challenge .. "&code_challenge_method=S256"
+ 	local server = io.open("LaunchServer.lua", "r")
+-	local id = LaunchSubScript(server:read("*a"), "", "ConPrintf,OpenURL,Copy", authUrl)
+-	if id then
+-		launch.subScripts[id] = {
+-			type = "DOWNLOAD",
+-			callback = function(code, errMsg, state, port)
+-				if not code then
+-					ConPrintf("Failed to get code from server: %s", errMsg)
+-					self:ResetDetails()
+-					callback(nil, errMsg or self.ERROR_NO_AUTH, true)
+-					return
+-				end
+-
+-				if initialState ~= state then
+-					ConPrintf("OAuth state mismatch during authentication")
+-					self.authToken = nil
+-					self.refreshToken = nil
+-					self.tokenExpiry = nil
+-					callback(nil, "OAuth state mismatch", true)
+-					return
+-				end
+-				local formText = "client_id=pob&grant_type=authorization_code&code=" .. code .. "&redirect_uri=http://localhost:" .. port .. "&scope=" .. table.concat(scopesOAuth, " ") .. "&code_verifier=" .. code_verifier
+-				launch:DownloadPage("https://www.pathofexile.com/oauth/token", function (response, errMsg)
+-					if errMsg then
+-						ConPrintf("Failed to get token from server: " .. errMsg)
+-						self:ResetDetails()
+-						callback(nil, errMsg, true)
+-						return
+-					end
+-					local responseLua = dkjson.decode(response.body)
+-					self.authToken = responseLua.access_token
+-					self.refreshToken = responseLua.refresh_token
+-					self.tokenExpiry = os.time() + responseLua.expires_in
+-					self.retries = 0
+-					SetForeground()
+-					callback()
+-				end, { body = formText })
+-			end
+-		}
++	if not server then return callback(nil, "로그인 모듈을 열 수 없습니다.") end
++	local script = server:read("*a")
++	server:close()
++	local id = LaunchSubScript(script, "", "OpenURL", url, state)
++	if not id then return callback(nil, "로그인 창을 열 수 없습니다.") end
++	self.pending, self.listener = true, id
++	local function fail(message)
++		self:ResetDetails()
++		callback(nil, message)
+ 	end
+-end
+-
+---- @param endpoint string
+---- @param callback fun(response: table, errorMsg: string, updateSettings: bool)
+-function PoEAPIClass:DownloadWithRefresh(endpoint, callback)
+-	self:ValidateAuth(function(valid, updateSettings)
+-		if not valid then
+-			-- Clean info about token and refresh token
+-			self:ResetDetails()
+-			callback(nil, self.ERROR_NO_AUTH, true)
+-			return
++	launch.subScripts[id] = {
++		type = "DOWNLOAD",
++		callback = function(code, errMsg, returnedState, port)
++			if generation ~= self.generation then return end
++			self.listener = nil
++			if errMsg == "bind" then return fail("로그인 포트를 열 수 없습니다. 다른 PoB 창을 닫고 다시 시도하세요.") end
++			if type(code) ~= "string" or code == "" or errMsg or returnedState ~= state or
++					not (tonumber(port) == 49082 or tonumber(port) == 49083 or tonumber(port) == 49084) then
++				return fail(errMsg == "timeout" and "로그인 시간이 지났습니다. 다시 시도하세요." or "로그인이 취소되었거나 응답을 확인할 수 없습니다.")
++			end
++			local body = "client_id=pob&grant_type=authorization_code&code=" .. encode(code)
++				.. "&redirect_uri=" .. encode("http://localhost:" .. port)
++				.. "&scope=" .. encode(config.scope) .. "&code_verifier=" .. verifier
++			launch:DownloadPage(config.origin .. "/oauth/token", function(response, err)
++				if generation ~= self.generation then return end
++				local result = not err and response and type(response.body) == "string" and dkjson.decode(response.body)
++				local lifetime = type(result) == "table" and tonumber(result.expires_in)
++				if not lifetime or lifetime <= 0 or lifetime > 2^31 or type(result.access_token) ~= "string"
++						or not result.access_token:match("^[%w%._~+/%-=]+$")
++						or type(result.token_type) ~= "string" or result.token_type:lower() ~= "bearer"
++						or (result.scope and (type(result.scope) ~= "string" or not (" "..result.scope.." "):find(" account:characters ", 1, true))) then
++					return fail("계정 인증 실패" .. (err and err:match("%d%d%d") and " (HTTP "..err:match("%d%d%d")..")" or "") .. ". 캐릭터 조회 권한을 확인하세요.")
++				end
++				self.authToken, self.tokenExpiry = result.access_token, os.time() + lifetime
++				self.provider, self.pending = provider, nil
++				SetForeground()
++				callback()
++			end, { body = body, private = true, header = "Content-Type: application/x-www-form-urlencoded" })
+ 		end
++	}
++end
+ 
+-		launch:DownloadPage( self.baseUrl .. endpoint, function (response, errMsg)
+-			if errMsg and errMsg:match("401") and self.retries < 1 then
+-				-- try once again with refresh token
+-				self.retries = 1
+-				self.tokenExpiry = 0
+-				self:DownloadWithRefresh(endpoint, callback)
+-			else
+-				self.retries = 0
+-				if errMsg then
+-					ConPrintf("Failed to download %s: %s", endpoint, errMsg)
+-				elseif response and response.body then
+-					-- create the file and log the name file
+-					local file = io.open(filename, "w")
+-					if file then
+-						file:write(response.body)
+-						file:close()
+-					end
+-					ConPrintf("Download %s:\n%s\n", endpoint, filename)
+-				end
+-				callback(response, errMsg, updateSettings)
++function PoEAPIClass:DownloadAccount(endpoint, callback)
++	self:ValidateAuth(function(valid)
++		if not valid then return callback(nil, self.ERROR_NO_AUTH) end
++		local generation = self.generation
++		launch:DownloadPage("https://api.pathofexile.com" .. endpoint, function(response, err)
++			if generation ~= self.generation then return callback(nil, "Session changed") end
++			if err == "Response code: 401" then
++				self:ResetDetails()
++				return callback(nil, self.ERROR_NO_AUTH)
+ 			end
+-		end, { header = "Authorization: Bearer " .. self.authToken })
++			callback(response, err)
++		end, { private = true, header = "Authorization: Bearer " .. self.authToken .. "\nAccept-Language: en" })
+ 	end)
+ end
+ 
+---- @alias DownloadCallback fun(timeOrBody: table|integer, err: string?, updateSettings: boolean?)
++--- @alias DownloadCallback fun(timeOrBody: table|integer, err: string?)
+ --- @param policy string
+ --- @param url string
+ --- @param callback DownloadCallback
+@@ -187,22 +144,22 @@ function PoEAPIClass:DownloadWithRateLimit(policy, url, callback)
+ 	local timeNext = self.rateLimiter:NextRequestTime(policy, now)
+ 	if now >= timeNext then
+ 		local requestId = self.rateLimiter:InsertRequest(policy)
+-		local onComplete = function(response, errMsg, updateSettings)
++		local onComplete = function(response, errMsg)
+ 			self.rateLimiter:FinishRequest(policy, requestId)
+ 			if not response then
+ 				-- No response to read rate limits from, e.g. the auth token could not be refreshed
+-				callback(nil, errMsg, updateSettings)
++				callback(nil, errMsg)
+ 				return
+ 			end
+ 			self.rateLimiter:UpdateFromHeader(response.header, policy)
+-			if response.header:match("HTTP/[%d%.]+ (%d+)") == "429" then
++			if errMsg == "Response code: 429" or response.header:match("HTTP/[%d%.]+ (%d+)") == "429" then
+ 				timeNext = self.rateLimiter:NextRequestTime(policy, now)
+-				callback(timeNext, "Response code: 429", updateSettings)
++				callback(timeNext, "Response code: 429")
+ 				return
+ 			end
+-			callback(response.body, errMsg, updateSettings)
++			callback(response.body, errMsg)
+ 		end
+-		self:DownloadWithRefresh(url, onComplete)
++		self:DownloadAccount(url, onComplete)
+ 	else
+ 		callback(timeNext, "Response code: 429")
+ 	end
+@@ -221,5 +178,5 @@ end
+ ---@param name string Character name to fetch
+ ---@param callback DownloadCallback
+ function PoEAPIClass:DownloadCharacter(realm, name, callback)
+-	self:DownloadWithRateLimit("character-request-limit-poe2", "/character" .. (realm == "pc" and "" or "/" .. realm) .. "/" .. name, callback)
++	self:DownloadWithRateLimit("character-request-limit-poe2", "/character" .. (realm == "pc" and "" or "/" .. realm) .. "/" .. encode(name), callback)
+ end
+diff --git a/src/Classes/PopupDialog.lua b/src/Classes/PopupDialog.lua
+index 80afa85..323421a 100644
+--- a/src/Classes/PopupDialog.lua
++++ b/src/Classes/PopupDialog.lua
+@@ -44,19 +44,13 @@ function PopupDialogClass:Draw(viewPort)
+ 	local x, y = self:GetPos()
+ 	local width, height = self:GetSize()
+ 	-- Draw dialog background
+-	SetDrawColor(0.8, 0.8, 0.8)
+-	DrawImage(nil, x, y, width, height)
+-	SetDrawColor(0.1, 0.1, 0.1)
+-	DrawImage(nil, x + 2, y + 2, width - 4, height - 4)
++	BuildUI.panelBox(x,y-3,width,height+3,BuildUI.panel,"^x46505C",10)
+ 	-- Draw dialog title box
+ 	local title = self:GetProperty("title")
+ 	local titleWidth = DrawStringWidth(16, "VAR", title)
+ 	local titleX = x + m_floor((width - titleWidth - 8) / 2)
+-	SetDrawColor(1, 1, 1)
+-	DrawImage(nil, titleX, y - 10, titleWidth + 8, 24)
+-	SetDrawColor(0, 0, 0)
+-	DrawImage(nil, titleX + 2, y - 8, titleWidth + 4, 20)
+-	SetDrawColor(1, 1, 1)
++	BuildUI.panelBox(titleX-7,y-12,titleWidth+22,26,BuildUI.active,BuildUI.warm)
++	SetDrawColor(BuildUI.gold)
+ 	DrawString(titleX + 4, y - 7, "LEFT", 16, "VAR", title)
+ 	if self.scrollBarFunc then
+ 		self.scrollBarFunc()
+diff --git a/src/Classes/ScrollBarControl.lua b/src/Classes/ScrollBarControl.lua
+index 145fb94..e750ffa 100644
+--- a/src/Classes/ScrollBarControl.lua
++++ b/src/Classes/ScrollBarControl.lua
+@@ -153,11 +153,11 @@ function ScrollBarClass:Draw()
+ 	end
+ 	-- Draw up/left button background
+ 	if not enabled then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	elseif mOverComp == "UP" then
+-		SetDrawColor(1, 1, 1)
++		SetDrawColor(0.89, 0.75, 0.49)
+ 	else
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(0.23, 0.27, 0.32)
+ 	end
+ 	if dir == "HORIZONTAL" then
+ 		DrawImage(nil, x, y, height, height)
+@@ -165,9 +165,9 @@ function ScrollBarClass:Draw()
+ 		DrawImage(nil, x, y, width, width)
+ 	end
+ 	if enabled and mOverComp == "UP" then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	else
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor(0.055, 0.069, 0.09)
+ 	end
+ 	if dir == "HORIZONTAL" then
+ 		DrawImage(nil, x + 1, y + 1, height - 2, height - 2)
+@@ -176,11 +176,11 @@ function ScrollBarClass:Draw()
+ 	end
+ 	-- Draw up/left arrow
+ 	if not enabled then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	elseif mOverComp == "UP" then
+-		SetDrawColor(1, 1, 1)
++		SetDrawColor(0.89, 0.75, 0.49)
+ 	else
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(0.23, 0.27, 0.32)
+ 	end
+ 	if dir == "HORIZONTAL" then
+ 		main:DrawArrow(x + height/2, y + height/2, height/2, height/2, "LEFT")
+@@ -189,11 +189,11 @@ function ScrollBarClass:Draw()
+ 	end
+ 	-- Draw down/right button background
+ 	if not enabled then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	elseif mOverComp == "DOWN" then
+-		SetDrawColor(1, 1, 1)
++		SetDrawColor(0.89, 0.75, 0.49)
+ 	else
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(0.23, 0.27, 0.32)
+ 	end
+ 	if dir == "HORIZONTAL" then
+ 		DrawImage(nil, x + width - height, y, height, height)
+@@ -201,9 +201,9 @@ function ScrollBarClass:Draw()
+ 		DrawImage(nil, x, y + height - width, width, width)
+ 	end
+ 	if enabled and mOverComp == "DOWN" then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	else
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor(0.055, 0.069, 0.09)
+ 	end
+ 	if dir == "HORIZONTAL" then
+ 		DrawImage(nil, x + width - height + 1, y + 1, height - 2, height - 2)
+@@ -212,11 +212,11 @@ function ScrollBarClass:Draw()
+ 	end
+ 	-- Draw down/right arrow
+ 	if not enabled then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	elseif mOverComp == "DOWN" then
+-		SetDrawColor(1, 1, 1)
++		SetDrawColor(0.89, 0.75, 0.49)
+ 	else
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(0.23, 0.27, 0.32)
+ 	end
+ 	if dir == "HORIZONTAL" then
+ 		main:DrawArrow(x + width - height/2, y + height/2, height/2, height/2, "RIGHT")
+@@ -225,33 +225,33 @@ function ScrollBarClass:Draw()
+ 	end
+ 	-- Draw slide background
+ 	if not enabled then
+-		SetDrawColor(0.33, 0.33, 0.33)
++		SetDrawColor(0.16, 0.19, 0.23)
+ 	elseif self.dragging or mOverComp == "KNOB" or mOverComp == "SLIDEUP" or mOverComp == "SLIDEDOWN" then
+-		SetDrawColor(1, 1, 1)
++		SetDrawColor(0.89, 0.75, 0.49)
+ 	else
+-		SetDrawColor(0.5, 0.5, 0.5)
++		SetDrawColor(0.23, 0.27, 0.32)
+ 	end
+ 	if dir == "HORIZONTAL" then
+ 		DrawImage(nil, x + height, y, width - height * 2, height)
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor(0.055, 0.069, 0.09)
+ 		DrawImage(nil, x + height, y + 1, width - height * 2, height - 2)
+ 	else
+ 		DrawImage(nil, x, y + width, width, height - width * 2)
+-		SetDrawColor(0, 0, 0)
++		SetDrawColor(0.055, 0.069, 0.09)
+ 		DrawImage(nil, x + 1, y + width, width - 2, height - width * 2)
+ 	end
+ 	-- Draw knob
+ 	if enabled then
+ 		if self.dragging or mOverComp == "KNOB" then
+-			SetDrawColor(1, 1, 1)
++			SetDrawColor(0.89, 0.75, 0.49)
+ 		else
+-			SetDrawColor(0.5, 0.5, 0.5)
++			SetDrawColor(0.23, 0.27, 0.32)
+ 		end
+ 		local knobPos = self:GetKnobPosForOffset()
+ 		if dir == "HORIZONTAL" then
+-			DrawImage(nil, x + height + knobPos + 1, y + 2, self.knobDim - 2, height - 4)
++			BuildUI.round(x + height + knobPos + 1, y + 5, self.knobDim - 2, height - 10, 4)
+ 		else
+-			DrawImage(nil, x + 2, y + width + knobPos + 1, width - 4, self.knobDim - 2)
++			BuildUI.round(x + 5, y + width + knobPos + 1, width - 10, self.knobDim - 2, 4)
+ 		end
+ 	end
+ end
+diff --git a/src/Classes/SectionControl.lua b/src/Classes/SectionControl.lua
+index e0acb6f..3e13974 100644
+--- a/src/Classes/SectionControl.lua
++++ b/src/Classes/SectionControl.lua
+@@ -17,17 +17,11 @@ function SectionClass:Draw()
+ 	local x, y = self:GetPos()
+ 	local width, height = self:GetSize()
+ 	SetDrawLayer(nil, -10)
+-	SetDrawColor(0.66, 0.66, 0.66)
+-	DrawImage(nil, x, y, width, height)
+-	SetDrawColor(0.1, 0.1, 0.1)
+-	DrawImage(nil, x + 2, y + 2, width - 4, height - 4)
++	BuildUI.panelBox(x,y,width,height)
+ 	SetDrawLayer(nil, 0)
+ 	local label = self:GetProperty("label")
+ 	local labelWidth = DrawStringWidth(14, "VAR", label)
+-	SetDrawColor(0.66, 0.66, 0.66)
+-	DrawImage(nil, x + 6, y - 8, labelWidth + 6, 18)
+-	SetDrawColor(0, 0, 0)
+-	DrawImage(nil, x + 7, y - 7, labelWidth + 4, 16)
+-	SetDrawColor(1, 1, 1)
++	BuildUI.panelBox(x+3,y-9,labelWidth+13,20,BuildUI.active,BuildUI.warm,6)
++	SetDrawColor(0.89, 0.75, 0.49)
+ 	DrawString(x + 9, y - 6, "LEFT", 14, "VAR", label)
+ end
+\ No newline at end of file
+diff --git a/src/Classes/SkillListControl.lua b/src/Classes/SkillListControl.lua
+index 07b1ab5..f42c8c9 100644
+--- a/src/Classes/SkillListControl.lua
++++ b/src/Classes/SkillListControl.lua
+@@ -35,9 +35,10 @@ local SkillListClass = newClass("SkillListControl", "ListControl")
+ ---@param rect Rect?
+ ---@param skillsTab SkillsTab
+ function SkillListClass:SkillListControl(anchor, rect, skillsTab)
+-	self:ListControl(anchor, rect, 16, "VERTICAL", true, skillsTab.socketGroupList)
++	self.cardRows = "SKILLS"
++	self:ListControl(anchor, rect, 30, "VERTICAL", true, skillsTab.socketGroupList)
+ 	self.skillsTab = skillsTab
+-	self.label = "^7Socket Groups:"
++	self.label = "^xE3BF7C스킬 그룹"
+ 	self.controls.delete = new("ButtonControl"):ButtonControl({ "BOTTOMRIGHT", self, "TOPRIGHT" }, { 0, -2, 60, 18 }, "Delete", function()
+ 		self:OnSelDelete(self.selIndex, self.selValue)
+ 	end)
+@@ -87,7 +88,7 @@ function SkillListClass:GetRowValue(column, index, socketGroup)
+ 			label = colour .. label .. " (Disabled)"
+ 		end
+ 		if currentMainSkill then
+-			local activeLabel = disabled and " (Forced Active)" or " (Active)"
++			local activeLabel = disabled and "  ·  강제 활성" or "  ·  주력"
+ 			label = label .. colorCodes.RELIC .. activeLabel
+ 		end
+ 		if socketGroup.includeInFullDPS then
+diff --git a/src/Classes/SkillsTab.lua b/src/Classes/SkillsTab.lua
+index a01529d..3e10c9a 100644
+--- a/src/Classes/SkillsTab.lua
++++ b/src/Classes/SkillsTab.lua
+@@ -135,7 +135,7 @@ function SkillsTabClass:SkillsTab(build)
+ 		self.showSupportGemTypes = value.show
+ 	end)
+ 	self.controls.showSupportGemTypesLabel = new("LabelControl"):LabelControl({ "RIGHT", self.controls.showSupportGemTypes, "LEFT" }, { -4, 0, 0, 16 }, "^7Show support gems:")
+-	self.controls.showLegacyGems = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", self.controls.groupList, "BOTTOMLEFT" }, { optionInputsX, optionInputsY + 166, 20 }, "^7Show legacy gems:", function(state)
++	self.controls.showLegacyGems = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", self.controls.groupList, "BOTTOMLEFT" }, { optionInputsX, optionInputsY + 166, 20 }, "^7이전 버전 젬 표시", function(state)
+ 		self.showLegacyGems = state
+ 	end)
+ 
+@@ -280,7 +280,7 @@ which comes from the following sources:]]
+ 	self.controls.gemNameHeader = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.gemSlots[1].nameSpec, "TOPLEFT" }, { 0, -2, 0, 16 }, "^7Gem name:")
+ 	self.controls.gemLevelHeader = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.gemSlots[1].level, "TOPLEFT" }, { 0, -2, 0, 16 }, "^7Level:")
+ 	self.controls.gemQualityHeader = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.gemSlots[1].quality, "TOPLEFT" }, { 0, -2, 0, 16 }, "^7Quality:")
+-	self.controls.gemCorruptHeader = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.gemSlots[1].corruptLevel, "TOPLEFT" }, { 0, -2, 0, 16 }, "^7Corrupt:")
++	self.controls.gemCorruptHeader = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.gemSlots[1].corruptLevel, "TOPLEFT" }, { 0, -2, 0, 16 }, "^7타락")
+ 	self.controls.gemEnableHeader = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.gemSlots[1].enabled, "TOPLEFT" }, { -16, -2, 0, 16 }, "^7Enabled:")
+ 	self.controls.gemCountHeader = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.gemSlots[1].count, "TOPLEFT" }, { 18, -2, 0, 16 }, "^7Count:")
+ 	return self
+@@ -652,7 +652,13 @@ function SkillsTabClass:Draw(viewPort, inputEvents)
+ 	end
+ 
+ 	self:UpdateGemSlots()
+-
++	if self.displayGroup then
++		local x,y = self.anchorGroupDetail:GetPos()
++		local bottom = select(2,self.gemSlots[#self.displayGroup.gemList+1].delete:GetPos())
++		SetDrawLayer(nil,-10)
++		BuildUI.panelBox(x-10,y-10,740,bottom-y+44,BuildUI.panel)
++		SetDrawLayer(nil,0)
++	end
+ 	self:DrawControls(viewPort)
+ end
+ 
+@@ -832,7 +838,7 @@ function SkillsTabClass:CreateGemSlot(index)
+ 	else
+ 		local prevSlot = self.gemSlots[index-1]
+ 		slot.delete:SetAnchor("TOPLEFT", prevSlot.delete, "BOTTOMLEFT", 0, function()
+-			return (prevSlot.enableGlobal1:IsShown() or prevSlot.enableGlobal2:IsShown()) and 24 or 2
++			return (prevSlot.enableGlobal1:IsShown() or prevSlot.enableGlobal2:IsShown()) and 28 or 8
+ 		end)
+ 	end
+ 	slot.delete.shown = function()
+diff --git a/src/Classes/TextListControl.lua b/src/Classes/TextListControl.lua
+index f6cda5a..db88bfd 100644
+--- a/src/Classes/TextListControl.lua
++++ b/src/Classes/TextListControl.lua
+@@ -36,20 +36,54 @@ function TextListClass:Draw(viewPort)
+ 		contentHeight = contentHeight + lineInfo.height
+ 	end
+ 	scrollBar:SetContentDimension(contentHeight, height - 4)
+-	SetDrawColor(0.66, 0.66, 0.66)
++	SetDrawColor(0.17, 0.20, 0.24)
+ 	DrawImage(nil, x, y, width, height)
+-	SetDrawColor(0.05, 0.05, 0.05)
++	SetDrawColor(0.066, 0.081, 0.104)
+ 	DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
+ 	self:DrawControls(viewPort)
+ 	SetViewport(x + 2, y + 2, width - 20, height - 4)
++	if self.summary then
++		local pos = -scrollBar.offset
++		local _, mouseY = GetCursorPos()
++		for n, row in ipairs(self.list) do
++			if pos + row.height > 0 and pos < height then
++				if row.heading then
++					BuildUI.heading(self,row,pos,width-20,mouseY >= y+2+pos and mouseY < y+2+pos+row.height and self:IsMouseInBounds())
++				elseif not row[1] then
++					SetDrawColor(0.20, 0.23, 0.27)
++					DrawImage(nil, 6, pos + 3, width - 32, 1)
++				elseif mouseY >= y + 2 + pos and mouseY < y + 2 + pos + row.height and self:IsMouseInBounds() then
++					SetDrawColor(0.19, 0.19, 0.19)
++					DrawImage(nil, 0, pos, width - 20, row.height)
++					SetDrawColor(0.89, 0.75, 0.49)
++					DrawImage(nil, 0, pos, 2, row.height)
++				elseif n % 2 == 1 then
++					SetDrawColor(0.082, 0.098, 0.122)
++					DrawImage(nil, 0, pos, width - 20, row.height)
++				end
++			end
++			pos = pos + row.height
++		end
++	end
+ 	for colIndex, colInfo in pairs(self.columns) do
+ 		local lineY = -scrollBar.offset
+ 		for _, lineInfo in ipairs(self.list) do
+ 			if lineInfo[colIndex] then
+ 				local textX = lineInfo.x or colInfo.x
+ 				local align = lineInfo.align or colInfo.align
+-				DrawString(textX, lineY, align, lineInfo.height, lineInfo.font or "VAR", lineInfo[colIndex])
+-				if lineInfo.underline and lineInfo.underline[colIndex] then
++				local size = self.summary and math.min(lineInfo.height, 16) or lineInfo.height
++				local text = lineInfo[colIndex]
++				if self.summary and lineInfo[2] then
++					if colIndex == 1 then
++						text = StripEscapes(text):gsub(":$", ""):gsub("Unreserved Spirit", "비점유 정신력"):gsub("Deflect Chance", "비껴내기 확률")
++						text = "^xBAC6D5"..text
++					end
++					local maxWidth = colIndex == 1 and 150 or 105
++					while size > 12 and DrawStringWidth(size, "VAR", text) > maxWidth do size = size - 1 end
++					SetDrawColor(0.94, 0.95, 0.97)
++				end
++				DrawString(textX, lineY + math.floor((lineInfo.height - size) / 2), align, size, lineInfo.font or "VAR", text)
++				if lineInfo.underline and lineInfo.underline[colIndex] and not self.summary then
+ 					local width = DrawStringWidth(lineInfo.height, "VAR", StripEscapes(lineInfo[colIndex]))
+ 					-- note: not fully handled. this is currently only used for
+ 					-- the side bar stats
+diff --git a/src/Classes/TradeQuery.lua b/src/Classes/TradeQuery.lua
+index 0283ff0..b7d1043 100644
+--- a/src/Classes/TradeQuery.lua
++++ b/src/Classes/TradeQuery.lua
+@@ -24,7 +24,7 @@ local baseSlots = { "Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap", "W
+ local TradeQueryClass = newClass("TradeQuery")
+ 
+ function TradeQueryClass:FormatOAuthLoginStatus(secondsLeft)
+-	return "URL copied - Login (" .. secondsLeft .. ")"
++	return "브라우저 로그인 (" .. secondsLeft .. ")"
+ end
+ 
+ ---@param itemsTab ItemsTab
+@@ -63,7 +63,7 @@ function TradeQueryClass:TradeQuery(itemsTab)
+ 
+ 	self.tradeQueryRequests = new("TradeQueryRequests"):TradeQueryRequests()
+ 	if not main.api then
+-		main.api = new("PoEAPI"):PoEAPI(main.lastToken, main.lastRefreshToken, main.tokenExpiry)
++		main.api = new("PoEAPI"):PoEAPI()
+ 	end
+ 
+ 	-- set
+@@ -302,11 +302,11 @@ function TradeQueryClass:PriceItem()
+ 	end
+ 
+ 	self.loginStatus = function()
+-		if main.api.authToken then
++		if main.api:TradeToken() then
+ 			self.clickTime = nil
+ 			return "Authenticated"
+ 		elseif self.clickTime then
+-			local left = m_max(0,(self.clickTime + 60) - os.time())
++			local left = m_max(0,(self.clickTime + 180) - os.time())
+ 			if left == 0 then
+ 				self.clickTime = nil
+ 				return "Not authenticated"
+@@ -318,7 +318,7 @@ function TradeQueryClass:PriceItem()
+ 		end
+ 	end
+ 
+-	if main.api.authToken then
++	if main.api:TradeToken() then
+ 		main.api:ValidateAuth(function(valid, _updateSettings)
+ 			if valid then
+ 				return
+@@ -329,15 +329,10 @@ function TradeQueryClass:PriceItem()
+ 	end
+ 	self.controls.poesessidButton = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.setSelect, "TOPLEFT" }, { 0, row_height + row_vertical_padding, 188, row_height }, self.loginStatus, function()
+ 		-- LOGIN
+-		if not main.api.authToken then
++		if not main.api:TradeToken() then
+ 			main.api:FetchAuthToken(function()
+-				if main.api.authToken then
++				if main.api:TradeToken() then
+ 					self.loginStatus = "Authenticated"
+-
+-					main.lastToken = main.api.authToken
+-					main.lastRefreshToken = main.api.refreshToken
+-					main.tokenExpiry = main.api.tokenExpiry
+-					main:SaveSettings()
+ 				else
+ 					self.loginStatus = colorCodes.WARNING.."Not authenticated"
+ 				end
+@@ -345,15 +340,12 @@ function TradeQueryClass:PriceItem()
+ 			self.clickTime = os.time()
+ 		-- LOGOUT
+ 		else
+-			main.lastToken = nil
+-			main.api.authToken = nil
+-			main.lastRefreshToken = nil
+-			main.api.refreshToken = nil
+-			main.tokenExpiry = nil
+-			main.api.tokenExpiry = nil
+-			main:SaveSettings()
++			main.api:ResetDetails()
+ 		end
+ 	end)
++	self.controls.poesessidButton.enabled = function()
++		return not main.api.pending and main.api.provider ~= "kakao"
++	end
+ 	self.controls.poesessidButton.tooltipText = [[
+ The Trader feature supports two modes of operation depending on the authorization availability.
+ You can click this button to authorize PoB by logging in.
+@@ -558,14 +550,9 @@ Highest Weight - Displays the order retrieved from trade]]
+ 
+ 	self.controls.authenticateButton = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.characterImportAnchor, "TOPLEFT" }, { 0, 0, 200, 16 }, "^7Authorize with Path of Exile", function()
+ 		main.api:FetchAuthToken(function()
+-			if main.api.authToken then
++			if main.api:TradeToken() then
+ 				self.charImportStatus = "Authenticated"
+ 
+-				main.lastToken = main.api.authToken
+-				main.lastRefreshToken = main.api.refreshToken
+-				main.tokenExpiry = main.api.tokenExpiry
+-				main:SaveSettings()
+-
+ 				TradeQueryClass:SetNotice(self.controls.pbNotice, "")
+ 			else
+ 				self.charImportStatus = colorCodes.WARNING.."Not authenticated"
+@@ -1133,7 +1120,7 @@ function TradeQueryClass:PriceItemRowDisplay(row_idx, top_pane_alignment_ref, ro
+ 			else
+ 				self:SetNotice(context.controls.pbNotice, "")
+ 			end
+-			if main.api.authToken == nil then
++			if main.api:TradeToken() == nil then
+ 				local url = self.tradeQueryRequests:buildUrl(self.hostName .. "trade2/search", self.pbRealm, self.pbLeague)
+ 				url = url .. "/" .. tradeHelpers.B64GzipEncode(dkjson.encode(query))
+ 				controls["uri"..context.row_idx]:SetText(url, true)
+@@ -1280,7 +1267,7 @@ you can add them, copy the link here, and press "Price Item" to evaluate the ite
+ 			end)
+ 		end)
+ 	controls["priceButton"..row_idx].enabled = function()
+-		local isAuthorized = main.api.authToken ~= nil
++		local isAuthorized = main.api:TradeToken() ~= nil
+ 		local validURL = controls["uri"..row_idx].validURL
+ 		local isSearching = controls["priceButton"..row_idx].label == "Searching..."
+ 		local selectedJewelSlot = slotTbl.selectedJewelNodeId and self.itemsTab.sockets[slotTbl.selectedJewelNodeId]
+@@ -1289,7 +1276,7 @@ you can add them, copy the link here, and press "Price Item" to evaluate the ite
+ 	end
+ 	controls["priceButton"..row_idx].tooltipFunc = function(tooltip)
+ 		tooltip:Clear()
+-		if not main.api.authToken then
++		if not main.api:TradeToken() then
+ 			tooltip:AddLine(16, "You must log in to use the search feature")
+ 		elseif not controls["uri"..row_idx].validURL then
+ 			tooltip:AddLine(16, "Enter a valid trade URL")
+diff --git a/src/Classes/TradeQueryRequests.lua b/src/Classes/TradeQueryRequests.lua
+index fdab109..f98b4c9 100644
+--- a/src/Classes/TradeQueryRequests.lua
++++ b/src/Classes/TradeQueryRequests.lua
+@@ -60,15 +60,15 @@ function TradeQueryRequestsClass:ProcessQueue(onRateLimit)
+ 							end
+ 							return
+ 						end
+-						if errMsg == "Response code: 401" and response.body:find("invalid_token") then
++						if errMsg == "Response code: 401" and response.body:find("invalid_token") and main.api:TradeToken() then
+ 							errMsg = errMsg .. "\nAuthorization is invalid. Please Re-Log and reset"
+ 							main.api:ResetDetails()
+ 						end
+ 						request.callback(response.body, errMsg, unpack(request.callbackParams or {}))
+ 					end
+ 					local header = "Content-Type: application/json"
+-					if main.api.authToken then
+-						header = header .."\nAuthorization: Bearer "..main.api.authToken
++					if main.api:TradeToken() then
++						header = header .."\nAuthorization: Bearer "..main.api:TradeToken()
+ 					end
+ 					launch:DownloadPage(request.url, onComplete, {
+ 						header = header,
+@@ -520,7 +520,7 @@ end
+ ---@param realm string
+ ---@param callback fun(query:table, errMsg:string)
+ function TradeQueryRequestsClass:FetchLeagues(realm, callback)
+-	local header = "Authorization: Bearer ".. (main.api.authToken or "")
++	local header = main.api:TradeToken() and "Authorization: Bearer "..main.api:TradeToken()
+ 	launch:DownloadPage(
+ 			self.hostName .. "api/trade2/data/leagues",
+ 			function(response, errMsg)
+diff --git a/src/Classes/TreeTab.lua b/src/Classes/TreeTab.lua
+index 7b1235d..0ea7a84 100644
+--- a/src/Classes/TreeTab.lua
++++ b/src/Classes/TreeTab.lua
+@@ -181,7 +181,7 @@ function TreeTabClass:TreeTab(build)
+ 	self.controls.versionSelect.selIndex = #self.treeVersions
+ 
+ 	-- Tree Search Textbox
+-	self.controls.treeSearch = new("EditControl"):EditControl({ "LEFT", self.controls.versionSelect, "RIGHT" }, { 8, 0, main.portraitMode and 200 or 300, 20 }, "", "Search", "%c", 100, function(buf)
++	self.controls.treeSearch = new("EditControl"):EditControl({ "LEFT", self.controls.versionSelect, "RIGHT" }, { 8, 0, main.portraitMode and 200 or 300, 22 }, "", "노드 검색", "%c", 100, function(buf)
+ 		self.viewer.searchStr = buf
+ 		self.searchFlag = buf ~= self.viewer.searchStrSaved
+ 	end, nil, nil, true)
+@@ -346,8 +346,8 @@ function TreeTabClass:TreeTab(build)
+ end
+ 
+ function TreeTabClass:Draw(viewPort, inputEvents)
+-	self.anchorControls.x = viewPort.x + 4
+-	self.anchorControls.y = viewPort.y + viewPort.height - 24
++	self.anchorControls.x = viewPort.x + 12
++	self.anchorControls.y = viewPort.y + viewPort.height - 30
+ 
+ 	for id, event in ipairs(inputEvents) do
+ 		if event.type == "KeyDown" then
+@@ -382,7 +382,7 @@ function TreeTabClass:Draw(viewPort, inputEvents)
+ 
+ 	-- Determine positions if one line of controls doesn't fit in the screen width
+ 	local linesHeight = 24
+-	local rightMargin = 10
++	local rightMargin = 24
+ 	local widthFirstLineControls = self.controls.specSelect.width + 8
+ 								+ self.controls.compareCheck.width + self.controls.compareCheck.x
+ 								+ self.controls.reset.width + self.controls.reset.x
+@@ -433,7 +433,7 @@ function TreeTabClass:Draw(viewPort, inputEvents)
+ 	local bottomDrawerHeight = self.controls.powerReportList.shown and 194 or 0
+ 	self.controls.specSelect.y = -bottomDrawerHeight - linesHeight
+ 
+-	local treeViewPort = { x = viewPort.x, y = viewPort.y, width = viewPort.width, height = viewPort.height - (self.showConvert and 64 + bottomDrawerHeight + linesHeight or 32 + bottomDrawerHeight + linesHeight)}
++	local treeViewPort = { x = viewPort.x, y = viewPort.y, width = viewPort.width, height = viewPort.height - (self.showConvert and 72 + convertTwoLineHeight + bottomDrawerHeight + linesHeight or 40 + bottomDrawerHeight + linesHeight)}
+ 	if self.jumpToNode then
+ 		self.viewer:Focus(self.jumpToNode, treeViewPort, self.build)
+ 		self.jumpToNode = nil
+@@ -464,19 +464,12 @@ function TreeTabClass:Draw(viewPort, inputEvents)
+ 
+ 	SetDrawLayer(1)
+ 
+-	SetDrawColor(0.05, 0.05, 0.05)
+-	DrawImage(nil, viewPort.x, viewPort.y + viewPort.height - (28 + bottomDrawerHeight + linesHeight), viewPort.width, 28 + bottomDrawerHeight + linesHeight)
+-	if self.showConvert then
+-		local height = viewPort.width < convertMaxWidth and (bottomDrawerHeight + linesHeight) or 0
+-		SetDrawColor(0.05, 0.05, 0.05)
+-		DrawImage(nil, viewPort.x, viewPort.y + viewPort.height - (60 + bottomDrawerHeight + linesHeight + convertTwoLineHeight), viewPort.width, 28 + height)
+-		SetDrawColor(0.85, 0.85, 0.85)
+-		DrawImage(nil, viewPort.x, viewPort.y + viewPort.height - (64 + bottomDrawerHeight + linesHeight + convertTwoLineHeight), viewPort.width, 4)
+-	end
+-	-- let white lines overwrite the black sections, regardless of showConvert
+-	SetDrawColor(0.85, 0.85, 0.85)
+-	DrawImage(nil, viewPort.x, viewPort.y + viewPort.height - (32 + bottomDrawerHeight + linesHeight), viewPort.width, 4)
+-
++	local toolbarY = treeViewPort.y + treeViewPort.height
++	SetDrawColor(BuildUI.panel)
++	DrawImage(nil,viewPort.x,toolbarY,viewPort.width,viewPort.height-treeViewPort.height)
++	SetDrawColor(BuildUI.line)
++	DrawImage(nil,viewPort.x,toolbarY,viewPort.width,1)
++	if self.showConvert then DrawImage(nil,viewPort.x,toolbarY+32,viewPort.width,1) end
+ 	self:DrawControls(viewPort)
+ end
+ 
+diff --git a/src/Launch.lua b/src/Launch.lua
+index eba319e..75e70e7 100644
+--- a/src/Launch.lua
++++ b/src/Launch.lua
+@@ -78,7 +78,7 @@ function launch:OnInit()
+ 		self.installedMode = true
+ 		installedFile:close()
+ 	end
+-	RenderInit("DPI_AWARE")
++	if not self.rendererReady then RenderInit("DPI_AWARE") end
+ 	ConPrintf("Loading main script...")
+ 	local errMsg
+ 	errMsg, self.main = PLoadModule("Modules/Main")
+@@ -87,13 +87,20 @@ function launch:OnInit()
+ 	elseif not self.main then
+ 		self:ShowErrMsg("Error loading main script: no object returned")
+ 	elseif self.main.Init then
+-		errMsg = PCall(self.main.Init, self.main)
++		if self.bootStep then
++			-- LuaJIT can yield across xpcall, but not the engine's C PCall.
++			self.bootStep()
++			local ok, reason = xpcall(function() self.main:Init() end, debug.traceback)
++			if not ok then errMsg = reason end
++		else
++			errMsg = PCall(self.main.Init, self.main)
++		end
+ 		if errMsg then
+ 			self:ShowErrMsg("In 'Init': %s", errMsg)
+ 		end
+ 	end
+ 
+-	if not self.devMode and not firstRunFile then
++	if not self.bootStep and not self.devMode and not firstRunFile then
+ 		-- Run a background update check if developer mode is off
+ 		self:CheckForUpdate(true)
+ 	end
+@@ -267,10 +274,10 @@ end
+ function launch:DownloadPage(url, callback, params)
+ 	params = params or {}
+ 	local script = [[
+-		local url, requestHeader, requestBody, connectionProtocol, proxyURL, noSSL = ...
++		local url, requestHeader, requestBody, connectionProtocol, proxyURL, noSSL, private = ...
+ 		local responseHeader = ""
+ 		local responseBody = ""
+-		ConPrintf("Downloading page at: %s", url)
++		if not private then ConPrintf("Downloading page at: %s", url) end
+ 		local curl = require("lcurl.safe")
+ 		local easy = curl.easy()
+ 		if requestHeader then
+@@ -283,7 +290,12 @@ function launch:DownloadPage(url, callback, params)
+ 		easy:setopt_url(url)
+ 		easy:setopt(curl.OPT_USERAGENT, "Path of Building/]]..self.versionNumber..[[")
+ 		easy:setopt(curl.OPT_ACCEPT_ENCODING, "")
+-		easy:setopt(curl.OPT_FOLLOWLOCATION, 1)
++		if not private then easy:setopt(curl.OPT_FOLLOWLOCATION, 1) end
++		if private then
++			easy:setopt(curl.OPT_TIMEOUT, 30)
++			easy:setopt(curl.OPT_CONNECTTIMEOUT, 10)
++			easy:setopt(curl.OPT_CAINFO, os.getenv("SSL_CERT_FILE") or "/etc/ssl/cert.pem")
++		end
+ 		if requestBody then
+ 			easy:setopt(curl.OPT_POST, true)
+ 			easy:setopt(curl.OPT_POSTFIELDS, requestBody)
+@@ -294,7 +306,7 @@ function launch:DownloadPage(url, callback, params)
+ 		if proxyURL then
+ 			easy:setopt(curl.OPT_PROXY, proxyURL)
+ 		end
+-		if noSSL then
++		if noSSL and not private then
+ 			easy:setopt(curl.OPT_SSL_VERIFYPEER, 0)
+ 			easy:setopt(curl.OPT_SSL_VERIFYHOST, 0)
+ 		end
+@@ -317,17 +329,19 @@ function launch:DownloadPage(url, callback, params)
+ 		elseif #responseBody == 0 then
+ 			errMsg = "No data returned"
+ 		end
+-		ConPrintf("Download complete. Status: %s", errMsg or "OK")
++		if not private then ConPrintf("Download complete. Status: %s", errMsg or "OK") end
+ 		return responseBody, errMsg, responseHeader
+ 	]]
+-	local id = LaunchSubScript(script, "", "ConPrintf", url, params.header, params.body, self.connectionProtocol, self.proxyURL, self.noSSL or false)
++	local id = LaunchSubScript(script, "", "ConPrintf", url, params.header, params.body, self.connectionProtocol, self.proxyURL, self.noSSL or false, params.private or (params.header or ""):find("Authorization: Bearer", 1, true) ~= nil)
+ 	if id then
+ 		self.subScripts[id] = {
+ 			type = "DOWNLOAD",
+ 			callback = function(responseBody, errMsg, responseHeader)
+-				callback({header=responseHeader, body=responseBody}, errMsg)
++				callback({header=responseHeader or "", body=responseBody or ""}, errMsg)
+ 			end
+ 		}
++	else
++		callback(nil, "Could not start download")
+ 	end
+ end
+ 
+diff --git a/src/LaunchServer.lua b/src/LaunchServer.lua
+index a35456f..b3e0e74 100644
+--- a/src/LaunchServer.lua
++++ b/src/LaunchServer.lua
+@@ -1,230 +1,68 @@
+--- Start a server
+-local url = ...
+-local luaSocket = require("socket")
+--- localhost redirects to 127.0.0.1 AKA IPv4.  luaSocket.bind() will use IPv6 if something is already running on the IPv4 host
+-local server = luaSocket.tcp4()
+-local function bindSocket()
+-	local res, err
+-	-- `reuseaddr` being true here would allow other applications to reuse the same port
+-	server:setoption("reuseaddr", false)
+-	-- Bind to localhost explicitly instead of all interfaces because LuaSocket doesn't recognize something running on localhost as conflicting with `*` or `0.0.0.0`
+-	res, err = server:bind("localhost", 49082) or server:bind("localhost", 49083) or server:bind("localhost", 49084)
+-	if not res then
+-		server:close()
+-	else
+-		res, err = server:listen(1)
+-		if not res then
+-			server:close()
+-		else
+-			return server
+-		end
++-- Native PoB OAuth callback, restricted to a local socket and the pending request.
++local url, expectedState = ...
++local socket = require("socket")
++local server
++for _, port in ipairs({49082, 49083, 49084}) do
++	local candidate = socket.tcp4()
++	candidate:setoption("reuseaddr", false)
++	if candidate:bind("127.0.0.1", port) and candidate:listen(4) then
++		server = candidate
++		break
+ 	end
+-	return nil, err
++	candidate:close()
++end
++if not server then return nil, "bind" end
++local _, port = server:getsockname()
++if OpenURL(url .. "&redirect_uri=http%3A%2F%2Flocalhost%3A" .. port) then
++	server:close()
++	return nil, "browser"
+ end
+-assert(bindSocket())
+-local host, port = server:getsockname()
+-ConPrintf("Server started on %s:%s", host, port)
+-
+-local redirect_uri = string.format(
+-	"http://localhost:%d", port
+-)
+-ConPrintf("Redirect URI: %s", redirect_uri)
+-url = url .. string.format("&redirect_uri=%s", redirect_uri)
+-
+-local commonResponse = [[
+-HTTP/1.1 200 OK
+-Content-Type: text/html
+-
+-<!DOCTYPE html>
+-<html lang="en">
+-<head>
+-	<meta charset="UTF-8">
+-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+-	<title>PoB 2 - Authentication Complete</title>
+-	<style>
+-		body {
+-			font-family: Arial, sans-serif;
+-			background: #121212;
+-			color: #fff;
+-			display: flex;
+-			justify-content: center;
+-			align-items: center;
+-			height: 100vh;
+-			margin: 0;
+-		}
+-		.container {
+-			display: flex;
+-			flex-direction: column;
+-			align-items: center;
+-		}
+-		.card {
+-			background: #1E1E1E;
+-			padding: 20px;
+-			border-radius: 10px;
+-			box-shadow: 0px 4px 10px rgba(255, 255, 255, 0.1);
+-			width: 90%;
+-			max-width: 400px;
+-			text-align: center;
+-		}
+-		.card h1 {
+-			font-size: 24px;
+-			color: #4CAF50;
+-			margin-bottom: 10px;
+-		}
+-		.card p {
+-			font-size: 18px;
+-			margin-bottom: 15px;
+-		}
+-		.card code {
+-			background: #f8d7da;
+-			color: #721c24;
+-			padding: 3px 6px;
+-			border-radius: 4px;
+-			font-family: monospace;
+-			display: inline-block;
+-			margin-bottom: 10px;
+-		}
+-		.close-button {
+-			padding: 10px 20px;
+-			background: #4CAF50;
+-			color: white;
+-			border: none;
+-			border-radius: 5px;
+-			cursor: pointer;
+-			font-size: 16px;
+-			transition: background 0.3s;
+-		}
+-		.close-button:hover {
+-			background: #45a049;
+-		}
+-	</style>
+-</head>
+-<body>
+-	<div class="container">
+-		<div class="card">
+-]]
+-
+-local commonResponseEnd = [[
+-		</div>
+-	</div>
+-</body>
+-</html>
+-]]
+-
+-ConPrintf("Authorization URL copied to clipboard: %s", url)
+-Copy(url)
+-OpenURL(url)
+-
+---- Handle an incoming socket connection, to complete an OAuth redirect.
+---- @param client table @The socket connection to handle, as returned by `server:accept()`.
+---- @param attempt number @The number of attempts made to handle an incoming connection. This is used for logging
+---- purposes, since spurious issues can be difficult to identify otherwise.
+---- @return boolean shouldRetry @Whether we should wait for another connection. If false, we've successfully responded
+---- to a HTTP request. Note that, for the purposes of this function, we don't care whether authorization was *granted*,
+---- just that the process itself was completed and the user was redirected as intended.
+---- @return string? code @The OAuth authorization code. This is exchanged for an access token and refresh token later.
+---- @return string? state @The OAuth state string. This is a sentinel value used to ensure that a request hasn't been
+---- forged.
+-function handleConnection(client, attempt)
+-	local shouldRetry, code, state = true, nil, nil
+-
+-	local request, err = client:receive("*l")
+-	if err then
+-		ConPrintf("Attempt %d to handle incoming connection failed: %s", attempt, err)
+-	elseif request then
+-		local response
+-		local _, _, method, path, version = request:find("^(%S+)%s(%S+)%s(%S+)")
+-		if method ~= "GET" then
+-			ConPrintf(
+-				"Attempt %d to handle incoming connection received an invalid HTTP request: non-GET method %s",
+-				attempt,
+-				method
+-			)
+-
+-			return true
+-		end
+-
+-		local queryParams = {}
+-		for k, v in path:gmatch("([^&=?]+)=([^&=?]+)") do
+-			queryParams[k] = v:gsub("%%(%x%x)", function(hex)
+-				return string.char(tonumber(hex, 16))
+-			end)
+-		end
+-
+-		if queryParams["code"] ~= nil then
+-			response = commonResponse .. [[
+-			<h1>PoB 2 - Authentication Successful</h1>
+-			<p>✅ Your authentication is complete! You can now return to the app.</p>
+-			]] .. commonResponseEnd
+-			code = queryParams["code"]
+-			state = queryParams["state"]
+-		elseif queryParams["error"] ~= nil then
+-			local errorText = queryParams["error"]
+-			if queryParams["error_description"] ~= nil then
+-				errorText = errorText .. ": " .. queryParams["error_description"]
+-			end
+-			response = commonResponse .. [[
+-			<h1>PoB 2 - Authentication Failed</h1>
+-			<p>❌ Authentication failed. Please try again.</p>
+-			<code>]] .. errorText .. [[</code>
+-			]] .. commonResponseEnd
+-		else
+-			ConPrintf(
+-				"Attempt %d to handle incoming connection received a request without an OAuth code or error: %s",
+-				attempt,
+-				path
+-			)
+-			client:send("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+-
+-			return true
+-		end
+ 
+-		shouldRetry = false
+-		if attempt ~= 1 then
+-			ConPrintf("Attempt %d to handle incoming connection received a valid HTTP request", attempt)
+-		end
++local function decode(s)
++	return (s:gsub("%+", " "):gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end))
++end
+ 
+-		-- Send HTTP Response
+-		--ConPrintf("Sending response: %s", response)
+-		client:send(response)
++local function receive(client)
++	local line = client:receive("*l")
++	local query = line and line:match("^GET /%?([^ ]+) HTTP/1%.[01]$")
++	if not query or #query > 8192 then return end
++	local host
++	for i=1,64 do
++		local header = client:receive("*l")
++		if not header then return end
++		if header == "" then break end
++		host = header:lower():match("^host:%s*(%S+)%s*$") or host
+ 	end
+-
+-	return shouldRetry, code, state
++	if host ~= "localhost:" .. port then return end
++	local params = {}
++	for key, value in query:gmatch("([^&=]+)=([^&]*)") do
++		if params[key] then return end
++		params[key] = decode(value)
++	end
++	if params.state ~= expectedState then return end
++	if params.error then return nil, "denied" end
++	if params.code and #params.code > 0 then return params.code end
+ end
+ 
+--- Some software (think VPNs, anything network-related, or even OS services) will occasionally attempt to connect to
+--- newly-opened sockets. The OAuth callback server therefore keeps listening for another connection when a request
+--- cannot be handled, instead of giving up immediately.
+---
+--- The server waits for up to 60 seconds, or until it receives a valid OAuth response. The authorization URL is copied
+--- to the clipboard before it is opened, so the user can paste it into another browser if needed.
+---
+--- Connections are still handled one at a time. That is sufficient here because the server only needs one valid
+--- callback, while the retry behavior protects it from unrelated connections.
+-local attempt = 1
+-local stopAt = os.time() + 60
+-local errMsg
+-local shouldRetry, code, state = true, nil, nil
+-while (os.time() < stopAt) and shouldRetry do
+-	-- `settimeout` applies only to individual operations, but we're more concerned with not spending more than 60
+-	-- seconds *total* waiting, so we adjust with each iteration as necessary.
+-	local remainingTime = math.max(0, stopAt - os.time())
+-	server:settimeout(remainingTime)
+-
++local deadline = socket.gettime() + 180
++while socket.gettime() < deadline do
++	-- Return to Lua frequently so SimpleGraphic can cancel on logout or quit.
++	server:settimeout(math.min(0.25, math.max(0, deadline - socket.gettime())))
+ 	local client = server:accept()
+-	if not client then
+-		goto retry
++	if client then
++		client:settimeout(1, "t")
++		local code, err = receive(client)
++		if code or err then
++			local message = code and "로그인 응답을 받았습니다. PoB로 돌아가서 결과를 확인하세요." or "로그인을 취소했습니다. PoB로 돌아가세요."
++			local html = '<!doctype html><html lang="ko"><meta charset="utf-8"><title>Path of Building</title><body style="background:#15181d;color:#fff;text-align:center;padding-top:20vh;font:18px system-ui"><h1>Path of Building</h1><p>' .. message .. '</p></body></html>'
++			client:send("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'\r\nConnection: close\r\nContent-Length: " .. #html .. "\r\n\r\n" .. html)
++			client:close()
++			server:close()
++			return code, err, expectedState, port
++		end
++		client:send("HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
++		client:close()
+ 	end
+-
+-	client:settimeout(5)
+-	shouldRetry, code, state = handleConnection(client, attempt)
+-	client:close()
+-
+-	:: retry ::
+-	attempt = attempt + 1
+ end
+ server:close()
+-if os.time() >= stopAt then
+-	errMsg = "Timeout reached without a response received by the local server"
+-end
+-return code, errMsg, state, port
++return nil, "timeout"
+diff --git a/src/Modules/Build.lua b/src/Modules/Build.lua
+index f408567..67c49bd 100644
+--- a/src/Modules/Build.lua
++++ b/src/Modules/Build.lua
+@@ -21,6 +21,7 @@ end
+ ---@field spec PassiveSpec added by TreeTab
+ ---@field powerBuilderProgressCallback fun(progress: number, pathPower: boolean?)?
+ ---@field powerBuilderCallback fun()?
++local ui = BuildUI
+ local buildMode = new("ControlHost"):ControlHost()
+ 
+ local function InsertIfNew(t, val)
+@@ -97,91 +98,61 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+ 	local miscTooltip = new("Tooltip"):Tooltip()
+ 
+ 	-- Controls: top bar, left side
+-	self.anchorTopBarLeft = new("Control"):Control(nil, { 4, 4, 0, 20 })
+-	self.controls.back = new("ButtonControl"):ButtonControl({ "LEFT", self.anchorTopBarLeft, "RIGHT" }, { 0, 0, 60, 20 }, "<< Back", function()
+-		if self.unsaved then
+-			self:OpenSavePopup("LIST")
+-		else
+-			self:CloseBuild()
+-		end
++	self.anchorTopBarLeft = new("Control"):Control(nil, { 10, 9, 0, 26 })
++	self.controls.back = new("ButtonControl"):ButtonControl({ "LEFT", self.anchorTopBarLeft, "RIGHT" }, { 0, 0, 86, 26 }, "보관함", function()
++		require("poeguide").library()
+ 	end)
+-	self.controls.save = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.back, "RIGHT" }, { 8, 0, 50, 20 }, "Save", function()
++	self.controls.save = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.back, "RIGHT" }, { 6, 0, 64, 26 }, "저장", function()
+ 		self:SaveDBFile()
+ 	end)
+ 	self.controls.save.enabled = function()
+ 		return not self.dbFileName or self.unsaved
+ 	end
+-	self.controls.saveAs = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.save, "RIGHT" }, { 8, 0, 70, 20 }, "Save As", function()
++	self.controls.saveAs = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.save, "RIGHT" }, { 6, 0, 128, 26 }, "다른 이름으로 저장", function()
+ 		self:OpenSaveAsPopup()
+ 	end)
+ 	self.controls.saveAs.enabled = function()
+ 		return self.dbFileName
+ 	end
+ 
+-	-- conditional for smaller screens to move "Current build" to the side bar
+-	local function buildNameConditional()
+-		return self.anchorTopBarRight:GetPos() < 900
+-	end
+-	self.controls.buildName = new("Control"):Control({ "LEFT", self.controls.saveAs, "RIGHT" }, { 4, 36, 0, 20 })
+-	self.controls.buildName.width = function(control)
+-		local limit = buildNameConditional() and 203 or
+-			(self.anchorTopBarRight:GetPos() - 98 - 58
+-			- self.controls.pointDisplay:GetSize() - self.controls.levelScalingButton:GetSize() - self.controls.characterLevel:GetSize()
+-			- self.controls.back:GetSize() - self.controls.save:GetSize() - self.controls.saveAs:GetSize())
+-		local bnw = DrawStringWidth(16, "VAR", self.buildName)
+-		self.strWidth = m_min(bnw, limit)
+-		self.strLimited = bnw > limit
+-		return self.strWidth + 98
+-	end
++	-- Fixed file controls and a persistent title above the build summary.
++	self.controls.buildName = new("Control"):Control(nil, { 14, 53, 284, 24 })
+ 	self.controls.buildName.Draw = function(control)
+ 		local x, y = control:GetPos()
+ 		local width, height = control:GetSize()
+-		SetDrawColor(0.5, 0.5, 0.5)
+-		DrawImage(nil, x + 91, y, self.strWidth + 6, 20)
+-		SetDrawColor(0, 0, 0)
+-		DrawImage(nil, x + 92, y + 1, self.strWidth + 4, 18)
+-		SetDrawColor(1, 1, 1)
+-		SetViewport(x, y + 2, self.strWidth + 94, 16)
+-		DrawString(0, 0, "LEFT", 16, "VAR", "Current build:  "..self.buildName)
++		local title = self.libraryTitle or (self.buildName == "Unnamed build" and "새 빌드" or self.buildName)
++		local status = self.unsaved and "^xE3BF7C수정 중" or (self.dbFileName and "^x91C8B0저장됨" or "")
++		local available = width - (status == "" and 0 or 62)
++		SetDrawColor(ui.text)
++		SetViewport(x, y, available, height)
++		DrawString(0, 2, "LEFT", 18, "VAR BOLD", title)
+ 		SetViewport()
+-		if control:IsMouseInBounds() then
++		if status ~= "" then
++			ui.panelBox(x + width - 55, y, 55, 23, self.unsaved and ui.active or "^x172A28", self.unsaved and ui.warm or "^x2F5048", 6)
++			DrawString(x + width - 28, y + 4, "CENTER_X", 14, "VAR", status)
++		end
++		if control:IsMouseInBounds() and (self.dbFileSubPath ~= "" or DrawStringWidth(18, "VAR", title) > available) then
+ 			SetDrawLayer(nil, 10)
+ 			miscTooltip:Clear()
+-			if self.dbFileSubPath and self.dbFileSubPath ~= "" then
+-				miscTooltip:AddLine(16, self.dbFileSubPath..self.buildName)
+-			elseif self.strLimited then
+-				miscTooltip:AddLine(16, self.buildName)
+-			end
++			miscTooltip:AddLine(16, (self.dbFileSubPath or "")..title)
+ 			miscTooltip:Draw(x, y, width, height, main.viewPort)
+ 			SetDrawLayer(nil, 0)
+ 		end
+ 	end
+-	self.controls.buildName.x = function()
+-		return buildNameConditional() and -196 or 8
+-	end
+-	self.controls.buildName.y = function()
+-		return buildNameConditional() and 32 or 0
+-	end
+-
+-	-- Controls: top bar, right side
+-	self.anchorTopBarRight = new("Control"):Control(nil, { function() return main.screenW / 2 + self.controls.characterLevel.width + 10 end, 4, 0, 20 })
+ 
+-	local function getPointDisplayX() -- I had it hardcoded to -323 before switching to the control sizing
+-		return - (23 + self.controls.pointDisplay:GetSize() + self.controls.levelScalingButton:GetSize() + self.controls.characterLevel:GetSize())
+-	end
++	-- The point counter occupies the flexible space before the character controls.
++	self.anchorTopBarRight = new("Control"):Control(nil, { 324, 9, 0, 26 })
++	local function getPointDisplayX() return 0 end
+ 	self.controls.pointDisplay = new("Control"):Control({ "LEFT", self.anchorTopBarRight, "RIGHT" }, { function() return getPointDisplayX() end, 0, 0, 20 })
+ 	self.controls.pointDisplay.width = function(control)
+-		return DrawStringWidth(16, "FIXED", control.str) + 8
++		return m_max(75, main.screenW - 324 - 52 - self.controls.characterLevel.width
++			- self.controls.levelScalingButton.width - self.controls.classDrop.width
++			- self.controls.ascendDrop.width - self.controls.buildLoadouts:GetSize())
+ 	end
+ 	self.controls.pointDisplay.Draw = function(control)
+ 		local x, y = control:GetPos()
+ 		local width, height = control:GetSize()
+-		SetDrawColor(1, 1, 1)
+-		DrawImage(nil, x, y, width, height)
+-		SetDrawColor(0, 0, 0)
+-		DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
+-		SetDrawColor(1, 1, 1)
+-		DrawString(x + 4, y + 2, "LEFT", 16, "FIXED", control.str)
++		ui.points(control,x,y,width,height)
+ 		if control:IsMouseInBounds() then
+ 			SetDrawLayer(nil, 10)
+ 			miscTooltip:Clear()
+@@ -190,14 +161,14 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+ 			SetDrawLayer(nil, 0)
+ 		end
+ 	end
+-	self.controls.levelScalingButton = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.pointDisplay, "RIGHT" }, { 8, 0, 50, 20 }, self.characterLevelAutoMode and "Auto" or "Manual", function()
++	self.controls.levelScalingButton = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.pointDisplay, "RIGHT" }, { 8, 0, 56, 26 }, self.characterLevelAutoMode and "Auto" or "Manual", function()
+ 		self.characterLevelAutoMode = not self.characterLevelAutoMode
+ 		self.controls.levelScalingButton.label = self.characterLevelAutoMode and "Auto" or "Manual"
+ 		self.configTab:BuildModList()
+ 		self.modFlag = true
+ 		self.buildFlag = true
+ 	end)
+-	self.controls.characterLevel = new("EditControl"):EditControl({ "LEFT", self.controls.levelScalingButton, "RIGHT" }, { 10, 0, 106, 20 }, "", "Level", "%D", 3, function(buf)
++	self.controls.characterLevel = new("EditControl"):EditControl({ "LEFT", self.controls.levelScalingButton, "RIGHT" }, { 10, 0, 122, 22 }, "", "레벨", "%D", 3, function(buf)
+ 		self.characterLevel = m_min(m_max(tonumber(buf) or 1, 1), 100)
+ 		self.configTab:BuildModList()
+ 		self.modFlag = true
+@@ -234,7 +205,7 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+ 			end
+ 		end
+ 	end
+-	self.controls.classDrop = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.characterLevel, "RIGHT" }, { 8, 0, 90, 20 }, nil, function(index, value)
++	self.controls.classDrop = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.characterLevel, "RIGHT" }, { 8, 0, 100, 26 }, nil, function(index, value)
+ 		if value.classId ~= self.spec.curClassId then
+ 			if self.spec:CountAllocNodes() == 0 or self.spec:IsClassConnected(value.classId) then
+ 				self.spec:SelectClass(value.classId)
+@@ -261,13 +232,13 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+ 			end
+ 		end
+ 	end)
+-	self.controls.ascendDrop = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.classDrop, "RIGHT" }, { 8, 0, 120, 20 }, nil, function(index, value)
++	self.controls.ascendDrop = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.classDrop, "RIGHT" }, { 8, 0, 126, 26 }, nil, function(index, value)
+ 		self.spec:SelectAscendClass(value.ascendClassId)
+ 		self.spec:AddUndoState()
+ 		self.spec:SetWindowTitleWithBuildClass()
+ 		self.buildFlag = true
+ 	end)
+-	self.controls.buildLoadouts = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.ascendDrop, "RIGHT" }, { 8, 0, 190, 20 }, {}, function(index, value)
++	self.controls.buildLoadouts = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.ascendDrop, "RIGHT" }, { 8, 0, 190, 26 }, {}, function(index, value)
+ 		if value == "^7^7Loadouts:" or value == "^7^7-----" then
+ 			self.controls.buildLoadouts:SetSel(1)
+ 			return
+@@ -307,52 +278,37 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+ 	self.minionDisplayStats = displayStatsModule.minionDisplayStats
+ 	self.extraSaveStats = displayStatsModule.extraSaveStats
+ 
+-	-- Controls: Side bar
+-	self.anchorSideBar = new("Control"):Control(nil, { 4, 60, 0, 0 })
+-	self.anchorSideBar.y = function()
+-		return buildNameConditional() and 60 or 36
++	self.controls.buildLoadouts.width = function() return m_max(120, m_min(244, main.screenW - 974)) end
++	self.controls.save.primary = true
++	self.controls.back.flat = true
++	self.controls.saveAs.flat = true
++	self.controls.pointDisplay.height = 26
++	self.anchorSideBar = new("Control"):Control(nil, { 6, 161, 0, 0 })
++	-- Keep navigation in one predictable row, separate from the skill selectors.
++	local tabs = {
++		{ "Tree", "TREE", "패시브 트리", "트리" }, { "Skills", "SKILLS", "스킬" },
++		{ "Items", "ITEMS", "장비" }, { "Calcs", "CALCS", "계산" },
++		{ "Config", "CONFIG", "설정" }, { "Party", "PARTY", "파티" },
++		{ "Compare", "COMPARE", "비교" }, { "Notes", "NOTES", "메모" },
++		{ "Import", "IMPORT", "가져오기 · 내보내기", "가져오기 / 공유" },
++	}
++	local function step() return m_min(116, m_floor((main.screenW - 336) / 10)) end
++	for i, entry in ipairs(tabs) do
++		local mode = entry[2]
++		local tab = new("ButtonControl"):ButtonControl(nil, {
++			function() return 324 + (i - 1) * step() end, 45,
++			function() return step() * (i == #tabs and 2 or 1) end, 38,
++		}, function() return step() < 108 and entry[4] or entry[3] end, function()
++			self.viewMode = mode
++			if mode == "IMPORT" then self.importTab:RefreshAuthStatus() end
++		end)
++		tab.navigation = mode
++		tab.locked = function() return self.viewMode == mode end
++		self.controls["mode"..entry[1]] = tab
+ 	end
+-
+-	self.controls.modeImport = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.anchorSideBar, "TOPLEFT" }, { 0, 0, 134, 20 }, "Import/Export Build", function()
+-		self.viewMode = "IMPORT"
+-		self.importTab:RefreshAuthStatus()
+-	end)
+-	self.controls.modeImport.locked = function() return self.viewMode == "IMPORT" end
+-	self.controls.modeNotes = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.modeImport, "RIGHT" }, { 4, 0, 58, 20 }, "Notes", function()
+-		self.viewMode = "NOTES"
+-	end)
+-	self.controls.modeNotes.locked = function() return self.viewMode == "NOTES" end
+-	self.controls.modeConfig = new("ButtonControl"):ButtonControl({ "TOPRIGHT", self.anchorSideBar, "TOPLEFT" }, { 300, 0, 100, 20 }, "Configuration", function()
+-		self.viewMode = "CONFIG"
+-	end)
+-	self.controls.modeConfig.locked = function() return self.viewMode == "CONFIG" end
+-	self.controls.modeTree = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.anchorSideBar, "TOPLEFT" }, { 0, 26, 72, 20 }, "Tree", function()
+-		self.viewMode = "TREE"
+-	end)
+-	self.controls.modeTree.locked = function() return self.viewMode == "TREE" end
+-	self.controls.modeSkills = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.modeTree, "RIGHT" }, { 4, 0, 72, 20 }, "Skills", function()
+-		self.viewMode = "SKILLS"
+-	end)
+-	self.controls.modeSkills.locked = function() return self.viewMode == "SKILLS" end
+-	self.controls.modeItems = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.modeSkills, "RIGHT" }, { 4, 0, 72, 20 }, "Items", function()
+-		self.viewMode = "ITEMS"
+-	end)
+-	self.controls.modeItems.locked = function() return self.viewMode == "ITEMS" end
+-	self.controls.modeCalcs = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.modeItems, "RIGHT" }, { 4, 0, 72, 20 }, "Calcs", function()
+-		self.viewMode = "CALCS"
+-	end)
+-	self.controls.modeCalcs.locked = function() return self.viewMode == "CALCS" end
+-	self.controls.modeParty = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.anchorSideBar, "TOPLEFT" }, { 0, 52, 72, 20 }, "Party", function()
+-		self.viewMode = "PARTY"
+-	end)
+-	self.controls.modeParty.locked = function() return self.viewMode == "PARTY" end
+-	self.controls.modeCompare = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.modeParty, "RIGHT" }, { 4, 0, 72, 20 }, "Compare", function()
+-		self.viewMode = "COMPARE"
+-	end)
+-	self.controls.modeCompare.locked = function() return self.viewMode == "COMPARE" end
+ 	-- Skills
+-	self.controls.mainSkillLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.anchorSideBar, "TOPLEFT" }, { 0, 80, 300, 16 }, "^7Main Skill:")
+-	self.controls.mainSocketGroup = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.mainSkillLabel, "BOTTOMLEFT" }, { 0, 2, 300, 18 }, nil, function(index, value)
++	self.controls.mainSkillLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.anchorSideBar, "TOPLEFT" }, { 8, 2, 284, 16 }, "^xE3BF7C주력 스킬")
++	self.controls.mainSocketGroup = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.mainSkillLabel, "BOTTOMLEFT" }, { -2, 7, 288, 30 }, nil, function(index, value)
+ 		self.mainSocketGroup = index
+ 		self.modFlag = true
+ 		self.buildFlag = true
+@@ -364,13 +320,13 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+ 			self.skillsTab:AddSocketGroupTooltip(tooltip, socketGroup)
+ 		end
+ 	end
+-	self.controls.mainSkill = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.mainSocketGroup, "BOTTOMLEFT" }, { 0, 2, 300, 18 }, nil, function(index, value)
++	self.controls.mainSkill = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.mainSocketGroup, "BOTTOMLEFT" }, { 0, 5, 288, 26 }, nil, function(index, value)
+ 		local mainSocketGroup = self.skillsTab.socketGroupList[self.mainSocketGroup]
+ 		mainSocketGroup.mainActiveSkill = index
+ 		self.modFlag = true
+ 		self.buildFlag = true
+ 	end)
+-	self.controls.statSet = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.mainSkill, "BOTTOMLEFT" }, { 0, 2, 300, 18 }, nil, function(index, value)
++	self.controls.statSet = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.mainSkill, "BOTTOMLEFT", true }, { 0, 5, 288, 24 }, nil, function(index, value)
+ 		local mainSocketGroup = self.skillsTab.socketGroupList[self.mainSocketGroup]
+ 		local srcInstance = mainSocketGroup.displaySkillList[mainSocketGroup.mainActiveSkill].activeEffect.srcInstance
+ 		srcInstance.statSet = srcInstance.statSet or { }
+@@ -378,7 +334,7 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+ 		self.modFlag = true
+ 		self.buildFlag = true
+ 	end)
+-	self.controls.mainSkillPart = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.statSet, "BOTTOMLEFT", true }, { 0, 2, 300, 18 }, nil, function(index, value)
++	self.controls.mainSkillPart = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.statSet, "BOTTOMLEFT", true }, { 0, 5, 288, 24 }, nil, function(index, value)
+ 		local mainSocketGroup = self.skillsTab.socketGroupList[self.mainSocketGroup]
+ 		local srcInstance = mainSocketGroup.displaySkillList[mainSocketGroup.mainActiveSkill].activeEffect.srcInstance
+ 		srcInstance.skillPart = index
+@@ -473,14 +429,39 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+ 		self.buildFlag = true
+ 	end)
+ 	self.controls.statBoxAnchor = new("Control"):Control({ "TOPLEFT", self.controls.mainSkillMinionSkillStatSet, "BOTTOMLEFT", true }, { 0, 2, 0, 0 })
+-	self.controls.statBox = new("TextListControl"):TextListControl({ "TOPLEFT", self.controls.statBoxAnchor, "BOTTOMLEFT" }, { 0, 2, 300, 0 }, { { x = 170, align = "RIGHT_X" }, { x = 174, align = "LEFT" } })
++	self.controls.statBox = new("TextListControl"):TextListControl({ "TOPLEFT", self.controls.statBoxAnchor, "BOTTOMLEFT" }, { 0, 30, 296, 0 }, { { x = 8, align = "LEFT" }, { x = 268, align = "RIGHT_X" } })
++	local box = self.controls.statBox
++	box.summary, box.folded = true, {}
++	self.controls.toggleStats = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.statBoxAnchor, "BOTTOMLEFT" }, { 205, 3, 84, 24 }, function()
++		return next(box.folded) and "모두 펼치기" or "모두 접기"
++	end, function()
++		if next(box.folded) then
++			box.folded = {}
++		else
++			for _, row in ipairs(box.list) do
++				if row.heading then box.folded[row.heading] = true end
++			end
++		end
++		ui.arrange(box)
++		box.controls.scrollBar:SetOffset(0)
++		self:ClearDisplayStat()
++	end)
++	self.controls.toggleStats.flat = true
++	self.controls.summaryTitle = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.statBoxAnchor, "BOTTOMLEFT" }, { 6, 8, 284, 16 }, "^xE3BF7C주요 능력치")
+ 	self.controls.statBox.height = function(control)
+ 		local x, y = control:GetPos()
+ 		local warnHeight = main.showWarnings and #self.controls.warnings.lines > 0 and 18 or 0
+-		return main.screenH - main.mainBarHeight - 4 - y - warnHeight
++		return m_max(48, main.screenH - main.mainBarHeight - 4 - y - warnHeight)
+ 	end
+ 	function self.controls.statBox.onClick(hoveredLine)
+-		self:SetDisplayStat(hoveredLine, true)
++		local section = hoveredLine and hoveredLine.line.heading
++		if section then
++			box.folded[section] = not box.folded[section] or nil
++			ui.arrange(box)
++			self:ClearDisplayStat()
++		else
++			self:SetDisplayStat(hoveredLine, true)
++		end
+ 	end
+ 	self.controls.warnings = new("Control"):Control({"TOPLEFT",self.controls.statBox,"BOTTOMLEFT",true}, {0, 0, 0, 18})
+ 	self.controls.warnings.lines = {}
+@@ -491,7 +472,7 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+ 		if #self.controls.warnings.lines > 0 then
+ 			local count = 0
+ 			for _ in pairs(self.controls.warnings.lines) do count = count + 1 end
+-			control.str = string.format(colorCodes.NEGATIVE.."%d Warnings", count)
++			control.str = string.format("^xECA494경고 %d개  ·  마우스를 올려 확인", count)
+ 			local x, y = control:GetPos()
+ 			local width, height = control:GetSize()
+ 			DrawString(x, y + 2, "LEFT", 16, "FIXED", control.str)
+@@ -1089,18 +1070,12 @@ function buildMode:EstimatePlayerProgress()
+ 
+ 		self.Act = act
+ 
+-		local weaponSetPointStr = ""
++		local points = { { "패시브  ", "P ", normalPassives > usedMax and colorCodes.NEGATIVE or ui.text, normalPassives, usedMax } }
+ 		for set = 1, weaponSetCount do
+-			weaponSetPointStr = weaponSetPointStr .. string.format(" %s%2d / %2d", colorCodes["WEAPONSET" .. set], weaponSetUsed[set], weaponSetMax)
+-		end
+-		self.controls.pointDisplay.str = string.format(
+-			"%s%3d / %3d%s   %s%d / %d",
+-			normalPassives > usedMax and colorCodes.NEGATIVE or "^7",
+-			normalPassives, usedMax,
+-			weaponSetPointStr,
+-			AscUsed > ascMax and colorCodes.NEGATIVE or "^7",
+-			AscUsed, ascMax
+-		)
++			t_insert(points, { "무기 "..set.."  ", "W"..set.." ", set == 1 and "^xEDAFA4" or set == 2 and "^x91C8B0" or ui.muted, weaponSetUsed[set], weaponSetMax })
++		end
++		t_insert(points, { "전직  ", "A ", AscUsed > ascMax and colorCodes.NEGATIVE or ui.gold, AscUsed, ascMax })
++		self.controls.pointDisplay.points = points
+ 		self.controls.pointDisplay.req = string.format(
+ 			"Required Level: %d\nEstimated Progress:\nAct: %s\nExtra Skillpoints: %d%s",
+ 			level, act == self.maxActs and "Endgame" or "Act " .. act, extra, labSuggest
+@@ -1425,9 +1400,9 @@ function buildMode:OnFrame(inputEvents)
+ 	local sideBarWidth = 312
+ 	local tabViewPort = {
+ 		x = sideBarWidth,
+-		y = 32,
++		y = 84,
+ 		width = main.screenW - sideBarWidth,
+-		height = main.screenH - 32
++		height = main.screenH - 84
+ 	}
+ 	if self.viewMode == "IMPORT" then
+ 		self.importTab:Draw(tabViewPort, inputEvents)
+@@ -1460,22 +1435,19 @@ function buildMode:OnFrame(inputEvents)
+ 
+ 	SetDrawLayer(5)
+ 
+-	-- Draw top bar background
+-	SetDrawColor(0.2, 0.2, 0.2)
+-	DrawImage(nil, 0, 0, main.screenW, 28)
+-	SetDrawColor(0.85, 0.85, 0.85)
+-	DrawImage(nil, 0, 28, main.screenW, 4)
+-	DrawImage(nil, main.screenW/2 - 2, 0, 4, 28)
+-
+-	-- Draw side bar background
+-	SetDrawColor(0.1, 0.1, 0.1)
+-	DrawImage(nil, 0, 32, sideBarWidth - 4, main.screenH - 32)
+-	SetDrawColor(0.85, 0.85, 0.85)
+-	DrawImage(nil, sideBarWidth - 4, 32, 4, main.screenH - 32)
+-
+-
++	-- Command bar, tabs and summary rail share the guide palette.
++	SetDrawColor(0.082, 0.098, 0.122)
++	DrawImage(nil, 0, 0, main.screenW, 44)
++	DrawImage(nil, 0, 44, sideBarWidth, main.screenH - 44)
++	SetDrawColor(0.063, 0.078, 0.102)
++	DrawImage(nil, 0, 44, main.screenW, 40)
++	SetDrawColor(0.18, 0.21, 0.25)
++	DrawImage(nil, 0, 43, main.screenW, 1)
++	DrawImage(nil, 0, 83, main.screenW, 1)
++	DrawImage(nil, sideBarWidth - 1, 0, 1, main.screenH)
+ 	local hovered = self.controls.statBox and self.controls.statBox.hoveredLine
+-	self:SetDisplayStat(hovered, false)
++	ui.vitals(self.calcsTab.mainOutput)
++	self:SetDisplayStat(hovered and not hovered.line.heading and hovered or nil, false)
+ 	self:DrawControls(main.viewPort)
+ 	if self.controls.breakdown.pinned and self.breakdownInputs and not self.selControl then
+ 		self:SelectControl(self.controls.breakdown)
+@@ -2093,7 +2065,7 @@ function buildMode:RefreshSkillSelectControls(controls, mainGroup, suffix)
+ 		end
+ 		controls.mainSkill.enabled = #displaySkillList > 1
+ 		controls.mainSkill.selIndex = mainActiveSkill
+-		controls.mainSkill.shown = true
++		controls.mainSkill.shown = controls ~= self.controls or #displaySkillList > 1
+ 		controls.mainSkillPart.shown = false
+ 		controls.mainSkillMineCount.shown = false
+ 		controls.mainSkillStageCount.shown = false
+@@ -2112,7 +2084,7 @@ function buildMode:RefreshSkillSelectControls(controls, mainGroup, suffix)
+ 				end
+ 				controls.statSet.selIndex = activeEffect.srcInstance["statSet"..suffix] and activeEffect.srcInstance["statSet"..suffix][activeEffect.grantedEffect.id] or 1
+ 				controls.statSet.enabled = #controls.statSet.list > 1
+-				controls.statSet.shown = true
++				controls.statSet.shown = controls ~= self.controls or #controls.statSet.list > 1
+ 				if activeEffect.grantedEffect.parts and #activeEffect.grantedEffect.parts > 1 then
+ 					controls.mainSkillPart.shown = true
+ 					wipeTable(controls.mainSkillPart.list)
+@@ -2380,7 +2352,9 @@ end
+ ---@param actorName string
+ function buildMode:AddDisplayStatList(statList, actor, actorName)
+ 	local statBoxList = self.controls.statBox.list
++	local section = actorName == "minion" and "소환수" or "공격과 스킬"
+ 	for index, statData in ipairs(statList) do
++		if actorName == "player" then section = ui.group(statData.stat, section) end
+ 		if not statData.flag or actor.mainSkill.activeEffect.statSet.skillFlags[statData.flag] then
+ 			local labelColor = "^7"
+ 			if statData.color then
+@@ -2409,7 +2383,7 @@ function buildMode:AddDisplayStatList(statList, actor, actorName)
+ 							end
+ 							t_insert(statBoxList, {
+ 								height = 16,
+-								lhsString,
++								section = section, lhsString,
+ 								self:FormatStat({fmt = "1.f"}, skillData.dps * skillCount, overCapStatVal),
+ 							})
+ 							if skillData.skillPart then
+@@ -2461,6 +2435,7 @@ function buildMode:AddDisplayStatList(statList, actor, actorName)
+ 							height = 16,
+ 							labelColor..statData.label..":",
+ 							formattedStat,
++							section = section,
+ 							breakdown = breakdown,
+ 							modNames = statData.modNames,
+ 							underline = { false, not not breakdown },
+@@ -2552,7 +2527,9 @@ end
+ -- Build list of side bar stats
+ function buildMode:RefreshStatList()
+ 	self.controls.warnings.lines = {}
+-	local statBoxList = wipeTable(self.controls.statBox.list)
++	local box = self.controls.statBox
++	box.list = {}
++	local statBoxList = box.list
+ 	if self.calcsTab.mainEnv.player.mainSkill.infoMessage then
+ 			if #self.calcsTab.mainEnv.player.mainSkill.infoMessage > 40 then
+ 				for line in string.gmatch(self.calcsTab.mainEnv.player.mainSkill.infoMessage, "([^:]+)") do
+@@ -2566,7 +2543,7 @@ function buildMode:RefreshStatList()
+ 		end
+ 	end
+ 	if self.calcsTab.mainEnv.minion then
+-		t_insert(statBoxList, { height = 18, "^7Minion:" })
++		t_insert(statBoxList, { height = 18, section = "소환수" })
+ 		if self.calcsTab.mainEnv.minion.mainSkill.infoMessage then
+ 			-- Split the line if too long
+ 			if #self.calcsTab.mainEnv.minion.mainSkill.infoMessage > 40 then
+@@ -2582,13 +2559,15 @@ function buildMode:RefreshStatList()
+ 		end
+ 		self:AddDisplayStatList(self.minionDisplayStats, self.calcsTab.mainEnv.minion, "minion")
+ 		t_insert(statBoxList, { height = 10 })
+-		t_insert(statBoxList, { height = 18, "^7Player:" })
++		t_insert(statBoxList, { height = 18, section = "공격과 스킬" })
+ 	end
+ 	if self.calcsTab.mainEnv.player.mainSkill.activeEffect.statSet.skillFlags.disable then
+ 		t_insert(statBoxList, { height = 16, "^7Skill disabled:" })
+ 		t_insert(statBoxList, { height = 14, align = "CENTER_X", x = 140, self.calcsTab.mainEnv.player.mainSkill.disableReason })
+ 	end
+ 	self:AddDisplayStatList(self.displayStats, self.calcsTab.mainEnv.player, "player")
++	box.allRows = statBoxList
++	ui.arrange(box)
+ 	self:InsertItemWarnings()
+ 	self:EstimatePlayerProgress()
+ end
+diff --git a/src/Modules/Main.lua b/src/Modules/Main.lua
+index 6b9091c..05ddbd5 100644
+--- a/src/Modules/Main.lua
++++ b/src/Modules/Main.lua
+@@ -16,6 +16,7 @@ local m_pi = math.pi
+ 
+ LoadModule("GameVersions")
+ LoadModule("Modules/Common")
++BuildUI = dofile("i18n/editor.lua")
+ LoadModule("Modules/CalcFormat")
+ LoadModule("Modules/Data")
+ LoadModule("Modules/ModTools")
+@@ -88,7 +89,7 @@ function main:Init()
+ 		if not self.userPath then
+ 			self:OpenPathPopup(invalidPath, errMsg, ignoreBuild)
+ 		else
+-			self.userPath = self.userPath.."/Path of Building (PoE2)/"
++			self.userPath = self.userPath.."/PathOfBuilding-i18n-PoE2-KR/"
+ 		end
+ 	end
+ 
+@@ -154,7 +155,7 @@ function main:Init()
+ 
+ 	local function loadItemDBs()
+ 		for type, typeList in pairsYield(data.uniques) do
+-			for _, raw in pairs(typeList) do
++			for _, raw in pairsYield(typeList) do
+ 				local newItem = new("Item"):Item(raw, "UNIQUE", true)
+ 				if newItem.base then
+ 					itemLib.addRuneforgingBaseVariants(newItem)
+@@ -244,11 +245,11 @@ function main:Init()
+ 	end
+ 	self.controls.forkLabel = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 148, -26, 0, 16 }, "")
+ 	self.controls.forkLabel.label = function()
+-		return "^8PoB Community Fork"
++		return "^xAEB9C7PoB Community Fork"
+ 	end
+ 	self.controls.versionLabel = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 148, -2, 0, 16 }, "")
+ 	self.controls.versionLabel.label = function()
+-		return "^8Version: "..launch.versionNumber..(launch.versionBranch == "dev" and " (Dev)" or launch.versionBranch == "beta" and " (Beta)" or "")
++		return "^x8793A4엔진  "..launch.versionNumber..(launch.versionBranch == "dev" and " (Dev)" or launch.versionBranch == "beta" and " (Beta)" or "")
+ 	end
+ 	self.controls.devMode = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 0, -26, 0, 20 }, colorCodes.NEGATIVE .. "Dev Mode")
+ 	self.controls.devMode.shown = function()
+@@ -368,11 +369,13 @@ function main:CanExit()
+ end
+ 
+ function main:Shutdown()
++	if self.api then self.api:ResetDetails() end
+ 	self:CallMode("Shutdown")
+ 	self:SaveSettings()
+ end
+ 
+ function main:OnFrame()
++	if self.api and self.api.tokenExpiry and os.time() >= self.api.tokenExpiry then self.api:ResetDetails() end
+ 	self.screenW, self.screenH = GetVirtualScreenSize()
+ 
+ 	if self.screenH > self.screenW then
+@@ -393,6 +396,13 @@ function main:OnFrame()
+ 		self.newModeChangeToTree = false
+ 	end
+ 
++	-- A native view fully covers the GL surface. Keep the item database and
++	-- session timers running without drawing the tree behind every web frame.
++	if launch.desktopCovered and not self.popups[1] then
++		wipeTable(self.inputEvents)
++		for _, work in pairs(self.onFrameFuncs) do work() end
++		return
++	end
+ 	self.viewPort = { x = 0, y = 0, width = self.screenW, height = self.screenH }
+ 
+ 	if self.popups[1] then
+@@ -457,10 +467,10 @@ function main:OnFrame()
+ 	end
+ 
+ 	-- Draw main controls
+-	SetDrawColor(0.85, 0.85, 0.85)
++	SetDrawColor(0.17, 0.20, 0.24)
+ 	DrawImage(nil, 0, self.screenH - 58, 312, 58)
+-	SetDrawColor(0.1, 0.1, 0.1)
+-	DrawImage(nil, 0, self.screenH - 54, 308, 54)
++	SetDrawColor(0.08, 0.095, 0.12)
++	DrawImage(nil, 0, self.screenH - 57, 311, 57)
+ 	self:DrawControls(self.viewPort)
+ 
+ 	if self.popups[1] then
+@@ -590,16 +600,6 @@ function main:LoadSettings(ignoreBuild)
+ 			elseif node.elem == "Accounts" then
+ 				self.lastAccountName = node.attrib.lastAccountName
+ 				self.lastRealm = node.attrib.lastRealm
+-				self.lastToken = node.attrib.lastToken
+-				self.lastRefreshToken = node.attrib.lastRefreshToken
+-				self.tokenExpiry = tonumber(node.attrib.tokenExpiry)
+-				for _, child in ipairs(node) do
+-					if child.elem == "Account" then
+-						self.gameAccounts[child.attrib.accountName] = {
+-							sessionID = child.attrib.sessionID,
+-						}
+-					end
+-				end
+ 			elseif node.elem == "Misc" then
+ 				if node.attrib.buildSortMode then
+ 					self.buildSortMode = node.attrib.buildSortMode
+@@ -786,10 +786,7 @@ function main:SaveSettings()
+ 		return true
+ 	end
+ 	t_insert(setXML, mode)
+-	local accounts = { elem = "Accounts", attrib = { lastAccountName = self.lastAccountName, lastRealm = self.lastRealm, lastToken = self.lastToken, lastRefreshToken = self.lastRefreshToken, tokenExpiry = tostring(self.tokenExpiry) } }
+-	for accountName, account in pairs(self.gameAccounts) do
+-		t_insert(accounts, { elem = "Account", attrib = { accountName = accountName, sessionID = account.sessionID } })
+-	end
++	local accounts = { elem = "Accounts", attrib = { lastAccountName = self.lastAccountName, lastRealm = self.lastRealm } }
+ 	t_insert(setXML, accounts)
+ 	local sharedItemList = { elem = "SharedItems" }
+ 	for _, verItem in ipairs(self.sharedItemList) do
+@@ -1485,11 +1482,14 @@ function main:OpenAboutPopup(helpSectionIndex)
+ 	controls.close = new("ButtonControl"):ButtonControl({ "TOPRIGHT", nil, "TOPRIGHT" }, { -10, 10, 50, 20 }, "Close", function()
+ 		self:ClosePopup()
+ 	end)
+-	controls.version = new("LabelControl"):LabelControl(nil, { 0, 18, 0, 18 }, "^7Path of Building Community Fork v" .. launch.versionNumber)
+-	controls.forum = new("LabelControl"):LabelControl(nil, { 0, 36, 0, 18 }, "^7Based on Openarl's Path of Building")
+-	controls.github = new("ButtonControl"):ButtonControl(nil, { 0, 62, 480, 18 }, "^7GitHub page: ^x4040FFhttps://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2", function(control)
+-		OpenURL("https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2")
+-	end)
++	controls.version = new("LabelControl"):LabelControl(nil, { 0, 14, 0, 18 }, "^xE3BF7CPoE 2 Builds  ·  Path of Building Community Fork v" .. launch.versionNumber)
++	controls.forum = new("LabelControl"):LabelControl(nil, { 0, 36, 0, 16 }, "^7공개 오픈 소스인 Path of Building과 PathOfBuilding-i18n을 수정해 재배포하는 비공식 버전입니다.")
++	local function sourceLink(x, label, url)
++		return new("ButtonControl"):ButtonControl(nil, { x, 59, 190, 22 }, label, function() OpenURL(url) end)
++	end
++	controls.github = sourceLink(-198, "PoB 원본 · Openarl / Community", "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2")
++	controls.i18nSource = sourceLink(0, "PathOfBuilding-i18n 원본", "https://github.com/mibesr/PathOfBuilding-i18n")
++	controls.forkSource = sourceLink(198, "수정 소스와 라이선스", "https://github.com/sysroad/poe2building")
+ 	controls.verLabel = new("ButtonControl"):ButtonControl({ "TOPLEFT", nil, "TOPLEFT" }, { 10, 85, 100, 18 }, "^7Version history:", function()
+ 		controls.changelog.list = changeList
+ 		controls.changelog.sectionHeights = changeVersionHeights
+@@ -1509,7 +1509,7 @@ function main:DrawBackground(viewPort, keepLayer)
+ 	if not keepLayer then
+ 		SetDrawLayer(nil, -100)
+ 	end
+-	SetDrawColor(8 / 255, 12 / 255, 17 / 255)
++	SetDrawColor(13 / 255, 16 / 255, 21 / 255)
+ 	DrawImage(nil, viewPort.x, viewPort.y, viewPort.width, viewPort.height)
+ 	SetDrawColor(1, 1, 1, 1)
+ 	if not keepLayer then

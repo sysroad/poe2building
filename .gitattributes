@@ -1,0 +1,3 @@
+# Preserve upstream context and line endings in patches and notices.
+*.patch -text -whitespace
+notices/* -text -whitespace

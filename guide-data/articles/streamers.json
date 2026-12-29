@@ -1,0 +1,192 @@
+[
+  {
+    "id": "kr",
+    "title": "국내",
+    "channels": [
+      {
+        "name": "포이지 · 4Easy",
+        "youtube": "UCDVJ2prqR725q28ETkF0pvw",
+        "live": "https://chzzk.naver.com/0bb66c53d9435da1e87b4d8ab47fb1cf",
+        "focus": "장비 제작과 거래",
+        "description": "주운 장비를 직접 만들지, 거래소에서 살지 고민될 때 부위별로 먼저 볼 옵션을 배울 수 있습니다.",
+        "video": "0AtX7SpC_uM",
+        "start": 133,
+        "label": "간단 제작부터 구매까지"
+      },
+      {
+        "name": "서미누기",
+        "youtube": "UCdKMzwOIuEQUMhXmDRBzACA",
+        "live": "https://chzzk.naver.com/4600a7ee5e91559465817f192c8ccbdb",
+        "focus": "아이템 필터와 거래 도구",
+        "description": "바닥에 떨어진 아이템을 골라 보고 싶거나 장비 시세가 궁금할 때 참고하세요. 아이템 필터와 검색 도구, 거래소 프로그램, 웹 PoB 사용법을 소개합니다.",
+        "video": "tr1s6Mh_aRc",
+        "label": "POE2 입문 도구 4종"
+      },
+      {
+        "name": "투별 · Twobyul",
+        "youtube": "UCul2tzX0chnH3HYXZcRAO0g",
+        "live": "https://chzzk.naver.com/6dbe5f736cf47dbca1bc0c85c53070c7",
+        "focus": "제작용 일반 장비 고르기",
+        "description": "흰색 장비를 주웠다면 오브를 쓰기 전에 아이템 레벨을 확인하세요. 8분 52초부터 황금 반지와 장화 등을 예로 들어 어떤 장비의 시세를 확인할지 알려줍니다.",
+        "video": "z-rnE7_BF74",
+        "start": 487,
+        "label": "착용 레벨과 아이템 레벨 구분하기"
+      },
+      {
+        "name": "게이머비누",
+        "youtube": "UCMMNW1SNXPyYKfK123N0snQ",
+        "live": "https://chzzk.naver.com/e12f8c8ed9925b297a496431929bcdb1",
+        "focus": "액트 진행",
+        "description": "듀얼리스트를 1레벨부터 키우는 방송 다시보기입니다. 초반 전투와 장비 교체를 실제 진행 순서대로 따라가 보세요.",
+        "video": "lneWcSAjMS0",
+        "label": "듀얼리스트 1레벨부터 시작하기"
+      },
+      {
+        "name": "카키카키 · KakiGaming",
+        "youtube": "UCgnJXcYf0WjXvMi1QKTrb6A",
+        "live": "https://chzzk.naver.com/6fe65d5feda2c1c3fea05c248e652e54",
+        "focus": "인필트레이터 덫 빌드",
+        "description": "액트에서 동결 덫을 쓰다가 10티어 지도에서 물리 덫으로 바꾼 이유를 설명합니다. 3분 36초부터 물리 덫 세팅과 보스전에서 덫을 쓰는 순서를 살펴보세요.",
+        "video": "_wtLYYZq0Ws",
+        "start": 98,
+        "label": "동결 덫에서 물리 덫으로 전환하기"
+      },
+      {
+        "name": "람하스 · RAMHAS",
+        "youtube": "UCrOysAbGRRIKWnBdwuuqO5A",
+        "focus": "소환수 빌드",
+        "description": "지옥불군단으로 넘어가기 전 어떤 스킬을 쓸지, 액트와 엔드게임에서 피해를 어떻게 보완할지 비교해 보세요.",
+        "video": "2Zz8vxVrvBU",
+        "start": 497,
+        "label": "지옥불군단 전환과 액트 육성"
+      },
+      {
+        "name": "엠피스 · AMPHIS",
+        "youtube": "UC9Xgbq66WpoioLXSSSGPnJQ",
+        "live": "https://chzzk.naver.com/950707a8a79cbb50ed42c7744c083f60",
+        "focus": "근접 캐릭터 육성",
+        "description": "POE1에서 ‘초보 탈출 작전’을 만든 채널입니다. POE2 정복자 리그 첫날 방송에서 근접 캐릭터로 출발할 때 어떤 무기를 고르고 스킬을 바꾸는지 살펴보세요.",
+        "video": "ZKZJvaI1Rbw",
+        "label": "정복자 리그 첫날 근접 스타트"
+      },
+      {
+        "name": "뀨튜브 · KKYU TUBE",
+        "youtube": "UCnWq9Uhoicivb9i1CBrtiGQ",
+        "live": "https://chzzk.naver.com/25b206796cd65c6f7c73565cc1c29ad4",
+        "focus": "차율라의 전령",
+        "description": "점화로 피해를 키우는 원리부터 살펴보세요. 3분 6초부터 장비, 5분 6초부터 스킬, 7분 1초부터 패시브 변경점을 비교할 수 있습니다.",
+        "video": "FUpBnWlpNp0",
+        "start": 43,
+        "label": "점화 차율라의 전령 세팅"
+      },
+      {
+        "name": "냥현이",
+        "youtube": "UC0MzYyOxKaTdR7dVZiAhdxA",
+        "focus": "대탐험 파밍",
+        "description": "첫 탐험 일지부터 시작해 아틀라스 포인트를 모으고 섬의 소문을 읽어 해역을 고르는 방법을 보여줍니다.",
+        "video": "LXk2cFrRDfQ",
+        "start": 54,
+        "label": "대탐험 선행 퀘스트와 서판"
+      },
+      {
+        "name": "EasyBabi",
+        "youtube": "UCQgqw_db3vs7opSXT0_uRZg",
+        "live": "https://chzzk.naver.com/7d4823dfb8a6b240d2c0ad9300588fc1",
+        "focus": "지휘관 파견",
+        "description": "정복자들 임무에서 포로를 구출한 뒤 지휘관에게 병력과 경로석을 배정하고 전리품을 받는 화면을 확인하세요.",
+        "video": "d00422WQOQU",
+        "start": 454,
+        "label": "지휘관에게 지도 맡기기"
+      },
+      {
+        "name": "시한",
+        "youtube": "UC55z0Vuvyv_xJzwcIq1MALQ",
+        "focus": "요새와 공성전",
+        "description": "요새를 언제 키울지 고민된다면 세 성을 도는 순서와 세비라 인장을 모으는 과정을 참고하세요.",
+        "video": "eErblBcsnNw",
+        "start": 76,
+        "label": "요새 성장과 세비라 도전"
+      }
+    ]
+  },
+  {
+    "id": "global",
+    "title": "해외",
+    "channels": [
+      {
+        "name": "Zizaran",
+        "youtube": "UCAG3CiKOUkQysyKCXSFEBPA",
+        "live": "https://www.twitch.tv/zizaran",
+        "language": "영어",
+        "focus": "첫 캐릭터",
+        "description": "처음 캐릭터를 만들 때 알아둘 기본기를 20분 안에 훑습니다. 긴 육성 방송을 보기 전에 시작하기 좋습니다.",
+        "video": "XLKNsj4vYk8",
+        "label": "20분 입문 가이드"
+      },
+      {
+        "name": "Fubgun",
+        "youtube": "UCPC9EGNDaVOJJyavLfVQpZg",
+        "live": "https://www.twitch.tv/fubgun",
+        "language": "영어",
+        "focus": "아틀라스 진행",
+        "description": "지도 등급을 올리다가 막혔다면 도리아니의 임무와 남은 아틀라스 패시브 포인트를 얻는 순서를 확인하세요.",
+        "video": "bWgTECplAQQ",
+        "start": 28,
+        "label": "지도 등급과 아틀라스 트리"
+      },
+      {
+        "name": "jungroan",
+        "youtube": "UCT6RRo37G6e7GoeZv5pJFBQ",
+        "live": "https://www.twitch.tv/jungroan",
+        "language": "영어",
+        "focus": "차율라 부패와 점화",
+        "description": "뀨튜브의 차율라의 전령 빌드를 바탕으로 치명타와 점화를 함께 키우는 세팅입니다. 1분 18초부터 장비, 4분 9초부터 바뀐 스킬 젬을 확인하세요.",
+        "video": "EwYnMA932A0",
+        "label": "차율라의 전령 치명타·점화 세팅"
+      },
+      {
+        "name": "GhazzyTV",
+        "youtube": "UCoZit1xdwD_46j8sZWRKhoA",
+        "live": "https://www.twitch.tv/ghazzytv",
+        "language": "영어",
+        "focus": "소환수 엔드게임",
+        "description": "인퍼널리스트의 망령 빌드가 궁금하다면 실제 전투를 보고 영상 설명에 연결된 장비와 젬 구성을 비교해 보세요.",
+        "video": "HGr65VzAAjQ",
+        "label": "인퍼널리스트 소환수 세팅"
+      },
+      {
+        "name": "P4wnyhof",
+        "youtube": "UCni5pNpPYvejsMn1yWDsMNA",
+        "live": "https://www.twitch.tv/p4wnyhof",
+        "language": "영어",
+        "focus": "오브 사용법",
+        "description": "진화·확장·제왕의 오브를 어떤 순서로 쓰고, 어떤 장비에 아껴 두면 좋을지 제작 예시로 설명합니다.",
+        "video": "tZzZnRM63Fc",
+        "start": 30,
+        "label": "액트 초반 장비와 오브 선택"
+      },
+      {
+        "name": "Lowepe",
+        "youtube": "UCQ9quVz1dEm5HwozgwTI0-A",
+        "live": "https://www.twitch.tv/lowepe",
+        "language": "독일어",
+        "focus": "정복자들 입문",
+        "description": "캠페인 보급품과 제련의 징표부터 요새 건설, 부대 관리, 성 공략까지 순서대로 볼 수 있습니다.",
+        "video": "3WWGTLtwruU",
+        "start": 26,
+        "label": "보급품부터 성 점령까지"
+      },
+      {
+        "name": "SasakiTV",
+        "youtube": "UCTLWVnAgoIU2uqjTy-VXtcA",
+        "live": "https://www.twitch.tv/sasakitv",
+        "language": "포르투갈어",
+        "focus": "스타터 비교",
+        "description": "소환수, 번개 창, 회오리바람 등 스타터 후보 20개의 장단점을 비교합니다. 영상 챕터에서 관심 스킬을 고르세요.",
+        "video": "ly6pmTsgvOU",
+        "start": 76,
+        "label": "스타터 빌드 20종 비교"
+      }
+    ]
+  }
+]
