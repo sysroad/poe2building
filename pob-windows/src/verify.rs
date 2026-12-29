@@ -1,7 +1,7 @@
 // The fixture is injected in the temporary staging directory after packaging.
 // Run through WebView2 so the character test covers both asynchronous UI loops.
 use super::*;
-pub(super) fn trace(step: &str) {
+pub(crate) fn trace(step: &str) {
     use std::io::Write;
     if let Ok(app) = std::env::current_exe() {
         let path = app.with_file_name("ui-progress.txt");
@@ -59,6 +59,10 @@ impl Check {
                 character("document.querySelector('[data-provider=kakao]').click()")?;
             }
             2 => {
+                ensure!(
+                    shell.tab == Tab::Character,
+                    "unexpected editor during login"
+                );
                 if character(
                     "document.querySelector('#cards .hero')?.textContent.includes('시험')",
                 )? != "true"

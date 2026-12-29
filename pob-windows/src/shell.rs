@@ -648,7 +648,7 @@ impl Shell {
     }
 }
 #[path = "verify.rs"]
-mod verify;
+pub(crate) mod verify;
 fn run(root: &Path, home: PathBuf, test: Option<&Path>) -> Result<()> {
     std::fs::create_dir_all(&home)?;
     let testing = test.is_some();

@@ -1,4 +1,4 @@
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use std::{
     ffi::c_void,
     io::Write,
@@ -97,16 +97,31 @@ impl IFileOperationProgressSink_Impl for Guard_Impl {
     ignore_event!(ResumeTimer());
 }
 pub fn recycle(folder: &Path) -> Result<()> {
+    // Lua uses forward slashes even on Windows. SHCreateItemFromParsingName
+    // needs a native shell path, without a mixture of '/' and '\'.
+    use std::os::windows::ffi::OsStrExt;
+    let native: Vec<u16> = folder
+        .as_os_str()
+        .encode_wide()
+        .map(|unit| if unit == 47 { 92 } else { unit })
+        .collect();
+    let path = HSTRING::from_wide(&native);
     let done = Arc::new(AtomicBool::new(false));
     unsafe {
         let operation: IFileOperation =
             CoCreateInstance(&FileOperation, None, CLSCTX_INPROC_SERVER)?;
         let item: IShellItem =
-            SHCreateItemFromParsingName(&HSTRING::from(folder.as_os_str()), None)?;
+            SHCreateItemFromParsingName(&path, None).context("parse recycle folder")?;
         let guard: IFileOperationProgressSink = Guard(done.clone()).into();
-        operation.SetOperationFlags(FOFX_RECYCLEONDELETE | FOFX_EARLYFAILURE | FOF_NO_UI)?;
+        operation.SetOperationFlags(
+            FOFX_RECYCLEONDELETE
+                | FOFX_EARLYFAILURE
+                | FOF_SILENT
+                | FOF_NOCONFIRMATION
+                | FOF_NOERRORUI,
+        )?;
         operation.DeleteItem(&item, &guard)?;
-        operation.PerformOperations()?;
+        operation.PerformOperations().context("recycle operation")?;
         ensure!(
             !operation.GetAnyOperationsAborted()?.as_bool() && done.load(Ordering::Acquire),
             "휴지통 이동 실패"

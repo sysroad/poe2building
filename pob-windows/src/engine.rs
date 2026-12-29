@@ -27,6 +27,7 @@ use windows::{
 
 static SHARED: OnceLock<Bridge> = OnceLock::new();
 struct Bridge {
+    testing: bool,
     library: Arc<Mutex<Library>>,
     covered: AtomicBool,
     action: Mutex<Option<String>>,
@@ -85,6 +86,7 @@ impl Engine {
     ) -> Result<Self> {
         SHARED
             .set(Bridge {
+                testing,
                 library,
                 covered: AtomicBool::new(true),
                 action: Mutex::default(),
@@ -236,7 +238,12 @@ unsafe extern "C" fn receive(op: i32, ptr: *const c_char, out: *mut u8, capacity
         let answer = match s.handle(op, text) {
             Ok(Some(data)) => data,
             Ok(None) => return 0,
-            Err(_) => return 0,
+            Err(e) => {
+                if s.testing && op == 13 {
+                    crate::shell::verify::trace(&format!("recycle check: {e:#}"));
+                }
+                return 0;
+            }
         };
         if out.is_null() || capacity <= 0 || answer.len() > capacity as usize {
             return 0;
@@ -258,8 +265,10 @@ impl Bridge {
             2 => {
                 // guide.lua checks visible() again in the same frame. If the UI
                 // thread is still switching tabs, it would discard the draft XML.
-                self.covered.store(false, Ordering::Release);
-                post(Event::Show(Tab::Editor));
+                // A persistent PoB error can request this on every frame.
+                if self.covered.swap(false, Ordering::AcqRel) {
+                    post(Event::Show(Tab::Editor));
+                }
             }
             3 => post(Event::Show(Tab::Library)),
             4 => post(Event::Show(Tab::Guide)),
@@ -306,6 +315,7 @@ mod tests {
     #[test]
     fn draft_can_open_before_the_next_ui_message() -> Result<()> {
         let bridge = Bridge {
+            testing: false,
             covered: AtomicBool::new(true),
             library: Arc::default(),
             action: Mutex::default(),
