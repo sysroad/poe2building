@@ -18,6 +18,7 @@ permissions:
 
 jobs:
   mac:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[replace v0.0.1]')
     name: Apple Silicon
     runs-on: macos-15
     timeout-minutes: 60
@@ -74,6 +75,7 @@ jobs:
             storage/pob-mac/dist/SHA256SUMS
 
   windows:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[replace v0.0.1]')
     name: Windows x64
     runs-on: windows-latest
     timeout-minutes: 30
@@ -163,3 +165,56 @@ jobs:
           PY
           gh release edit "$tag" --draft=false --latest
           gh release view "$tag" --json url,tagName,isDraft
+
+  replace:
+    name: Replace verified v0.0.1 installers
+    if: github.repository == 'sysroad/poe2building' && github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, '[replace v0.0.1]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    concurrency: publish-v0.0.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Require successful desktop builds from the same inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(git log -1 --format='%(trailers:key=Verified-run,valueonly)')
+          [[ "$run" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > run.json
+          jq -e '.path == ".github/workflows/desktop.yml" and .event == "push" and .head_branch == "main" and .conclusion == "success"' run.json
+          source=$(jq -r .head_sha run.json)
+          git merge-base --is-ancestor "$source" HEAD
+          git merge-base --is-ancestor refs/tags/v0.0.1 "$source"
+          git diff --exit-code "$source" HEAD -- pob-mac pob-windows guide-data notices LICENSE package.json
+          mkdir uploads
+          gh run download "$run" -n apple-silicon -D uploads
+          gh run download "$run" -n windows-x64 -D uploads
+          cd uploads
+          sha256sum -c SHA256SUMS
+          unzip -tq PoE2-Builds-0.0.1-win-x64.zip
+          test "$(unzip -Z1 PoE2-Builds-0.0.1-win-x64.zip | awk -F/ '$1=="src" && $2=="TreeData" {print $3}' | sort -u)" = 1_0
+      - name: Verify staged replacements and switch existing downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/replace.py
+      - name: Fast-forward the source archive to the verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ref="repos/$GITHUB_REPOSITORY/git"
+          current=$(gh api "$ref/ref/tags/v0.0.1" --jq .object.sha)
+          test "$current" = "$(git rev-parse refs/tags/v0.0.1)"
+          source=$(jq -r .head_sha run.json)
+          gh api -X PATCH "$ref/refs/tags/v0.0.1" -f sha="$source" -F force=false --jq .object.sha
+          test "$(gh api "$ref/ref/tags/v0.0.1" --jq .object.sha)" = "$source"
