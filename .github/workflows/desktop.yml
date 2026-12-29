@@ -18,7 +18,9 @@ permissions:
 
 jobs:
   mac:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[replace v0.0.1]')
+    if: >-
+      github.event_name != 'push' || !contains(github.event.head_commit.message, '[release v0.0.1]') ||
+      !contains(github.event.head_commit.message, 'Verified-run: ')
     name: Apple Silicon
     runs-on: macos-15
     timeout-minutes: 60
@@ -75,7 +77,9 @@ jobs:
             storage/pob-mac/dist/SHA256SUMS
 
   windows:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[replace v0.0.1]')
+    if: >-
+      github.event_name != 'push' || !contains(github.event.head_commit.message, '[release v0.0.1]') ||
+      !contains(github.event.head_commit.message, 'Verified-run: ')
     name: Windows x64
     runs-on: windows-latest
     timeout-minutes: 30
@@ -108,44 +112,98 @@ jobs:
 
   publish:
     name: Publish desktop release
-    if: github.repository == 'sysroad/poe2building' && github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, '[release v0.0.1]')
+    if: >-
+      !cancelled() && github.repository == 'sysroad/poe2building' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'push' && contains(github.event.head_commit.message, '[release v0.0.1]') &&
+      ((needs.mac.result == 'success' && needs.windows.result == 'success') ||
+       contains(github.event.head_commit.message, 'Verified-run: '))
     needs: [mac, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
+      actions: read
       contents: write
     concurrency: publish-v0.0.1
+    env:
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      - name: Read release files and verify build provenance
+        id: source
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          mkdir release
+          for file in package.json release/prepare.mjs release/0.0.1.md; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "$api/contents/$file?ref=$GITHUB_SHA" > "$file"
+          done
+          source="$GITHUB_SHA"
+          run="$GITHUB_RUN_ID"
+          if [[ "$MESSAGE" == *"Verified-run: "* ]]; then
+            run=$(printf '%s\n' "$MESSAGE" | sed -n 's/^Verified-run: \([0-9][0-9]*\)$/\1/p')
+            [[ "$run" =~ ^[0-9]+$ ]]
+            gh api "$api/actions/runs/$run" > run.json
+            jq -e '.path == ".github/workflows/desktop.yml" and .event == "push" and .head_branch == "main" and .conclusion == "success"' run.json
+            source=$(jq -r .head_sha run.json)
+            # Each tree SHA covers every file in that directory, recursively.
+            for ref in "$source" "$GITHUB_SHA"; do
+              gh api "$api/git/trees/$ref" | jq -ce '
+                [.tree[] | select(.path | IN("pob-mac","pob-windows","guide-data","notices","LICENSE","package.json")) | [.path,.sha]]
+                | if length == 6 then . else error("Incomplete build input list") end' > "$ref.inputs"
+            done
+            cmp "$source.inputs" "$GITHUB_SHA.inputs"
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "sha=$source" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run }}
           merge-multiple: true
           path: uploads
       - name: Verify both packages and prepare the update feed
         run: |
           set -euo pipefail
+          (cd uploads && sha256sum -c SHA256SUMS)
           node release/prepare.mjs uploads
           cd uploads
           sha256sum -c SHA256SUMS
           unzip -tq PoE2-Builds-0.0.1-win-x64.zip
           test "$(wc -l < SHA256SUMS)" = 4
+          test "$(unzip -Z1 PoE2-Builds-0.0.1-win-x64.zip | awk -F/ '$1=="src" && $2=="TreeData" {print $3}' | sort -u)" = 1_0
       - name: Publish only after all five assets are uploaded
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag=v0.0.1
+          source="${{ steps.source.outputs.sha }}"
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "The release already exists. No changes made."
             exit 1
           fi
-          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "PoE 2 Builds 0.0.1" \
+          # A deleted release may have left a lightweight tag. Advance it only
+          # to a descendant whose two packages passed the verification above.
+          ref="repos/$GITHUB_REPOSITORY/git"
+          old=$(gh api "$ref/matching-refs/tags/$tag" --jq '.[] | select(.ref=="refs/tags/v0.0.1" and .object.type=="commit") | .object.sha')
+          if [[ -z "$old" ]] && gh api "$ref/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Refusing to move an annotated tag"
+            exit 1
+          fi
+          if [[ -n "$old" && "$old" != "$source" ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/compare/$old...$source" --jq .status)" = ahead
+            test "$(gh api "$ref/ref/tags/$tag" --jq .object.sha)" = "$old"
+            gh api -X PATCH "$ref/refs/tags/$tag" -f sha="$source" -F force=false --jq .object.sha
+          fi
+          if [[ -n "$old" ]]; then test "$(gh api "$ref/ref/tags/$tag" --jq .object.sha)" = "$source"; fi
+          gh release create "$tag" --draft --target "$source" --title "PoE 2 Builds 0.0.1" \
             --notes-file release/0.0.1.md uploads/PoE2-Builds-0.0.1-arm64.dmg \
             uploads/PoE2-Builds-0.0.1-win-x64.zip uploads/PoE2-Guide.sqlite uploads/updates.json uploads/SHA256SUMS
           release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft and .tag_name=="v0.0.1") | .id')
@@ -165,56 +223,3 @@ jobs:
           PY
           gh release edit "$tag" --draft=false --latest
           gh release view "$tag" --json url,tagName,isDraft
-
-  replace:
-    name: Replace verified v0.0.1 installers
-    if: github.repository == 'sysroad/poe2building' && github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, '[replace v0.0.1]')
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      actions: read
-      contents: write
-    concurrency: publish-v0.0.1
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Require successful desktop builds from the same inputs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          run=$(git log -1 --format='%(trailers:key=Verified-run,valueonly)')
-          [[ "$run" =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > run.json
-          jq -e '.path == ".github/workflows/desktop.yml" and .event == "push" and .head_branch == "main" and .conclusion == "success"' run.json
-          source=$(jq -r .head_sha run.json)
-          git merge-base --is-ancestor "$source" HEAD
-          git merge-base --is-ancestor refs/tags/v0.0.1 "$source"
-          git diff --exit-code "$source" HEAD -- pob-mac pob-windows guide-data notices LICENSE package.json
-          mkdir uploads
-          gh run download "$run" -n apple-silicon -D uploads
-          gh run download "$run" -n windows-x64 -D uploads
-          cd uploads
-          sha256sum -c SHA256SUMS
-          unzip -tq PoE2-Builds-0.0.1-win-x64.zip
-          test "$(unzip -Z1 PoE2-Builds-0.0.1-win-x64.zip | awk -F/ '$1=="src" && $2=="TreeData" {print $3}' | sort -u)" = 1_0
-      - name: Verify staged replacements and switch existing downloads
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 release/replace.py
-      - name: Fast-forward the source archive to the verified build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          ref="repos/$GITHUB_REPOSITORY/git"
-          current=$(gh api "$ref/ref/tags/v0.0.1" --jq .object.sha)
-          test "$current" = "$(git rev-parse refs/tags/v0.0.1)"
-          source=$(jq -r .head_sha run.json)
-          gh api -X PATCH "$ref/refs/tags/v0.0.1" -f sha="$source" -F force=false --jq .object.sha
-          test "$(gh api "$ref/ref/tags/v0.0.1" --jq .object.sha)" = "$source"
