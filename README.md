@@ -14,17 +14,17 @@ macOS Apple Silicon과 Windows x64를 지원합니다. 창 하나에서 보관�
 
 ## 설치와 사용
 
+**기존 0.0.1 사용자도 설치 파일을 다시 받아 주세요.** 탭 전환과 삭제 응답을 개선한 이번 교체판은 버전 번호가 같아 앱에서 업데이트 알림이 뜨지 않습니다. 앱을 종료한 뒤 교체하면 기존 보관함과 가이드 DB를 계속 사용할 수 있습니다.
+
 1. [릴리스](https://github.com/sysroad/poe2building/releases/latest)에서 운영체제에 맞는 파일을 받습니다.
    - macOS Apple Silicon은 DMG를 열어 `Path of Building - PoE2 KR.app`을 응용 프로그램 폴더로 복사합니다. 개발용 ad hoc 서명이며 Apple 공증은 받지 않았습니다.
-   - Windows x64는 ZIP 전체를 압축 해제하고 `PoE2Builds.exe`를 실행합니다. 코드 서명이 없으며 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)이 필요합니다.
+   - Windows x64는 ZIP 전체를 새 폴더에 압축 해제하고 `PoE2Builds.exe`를 실행합니다. 코드 서명이 없으며 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)이 필요합니다.
 2. 앱을 열면 보관함이 먼저 표시됩니다. 편집기와 보관함은 DB가 없어도 쓸 수 있습니다.
 3. 공통 가이드는 앱을 열면 자동으로 준비됩니다. 첫 다운로드에는 인터넷이 필요합니다. 오프라인에서 처음 설치할 때는 `PoE2-Guide.sqlite`를 앱 옆에 두면 됩니다. 사진과 글, 스킬·패시브 검색은 오프라인에서 동작합니다. 외부 사이트, 동영상, 계정 인증과 GitHub 업데이트에는 인터넷이 필요합니다.
 4. 보관함에서는 **XML 파일 가져오기**, **PoB 코드 붙여넣기**, **새 빌드** 중 하나를 선택합니다. 외부 파일은 복사하며 이름이 같으면 번호를 붙입니다. 다른 사이트의 공유 URL은 편집기의 가져오기 탭에서 지원하는 주소를 사용합니다.
 5. 카드의 **정보 편집**에서 표시 이름, 리그, 주력 스킬, 작성자, 편집자, HTTPS 출처, 메모를 바꿉니다. 카드나 **편집기에서 열기**를 누르면 해당 XML을 엽니다. 레벨, 직업, 생명력 등은 저장한 PoB에서 읽습니다. 저장 전 다른 빌드로 교체하려면 확인을 거칩니다.
 
 ## 패시브 트리
-
-경량판도 버전은 **0.0.1**입니다. 트리가 모두 들어 있는 초기 0.0.1을 사용 중이면 [릴리스](https://github.com/sysroad/poe2building/releases/tag/v0.0.1)에서 설치 파일을 다시 받아 앱을 교체하세요. 버전 번호가 같아 새 앱 안내는 뜨지 않습니다.
 
 - **1.0** 트리는 앱에 포함되어 처음부터 오프라인으로 사용할 수 있습니다.
 - **0.1~0.5** 빌드를 열거나 비교·가져오기·버전 변환을 할 때 필요한 트리만 받습니다. 여러 트리가 있는 빌드는 각 버전을 준비한 뒤 엽니다. 버전별 최초 다운로드는 약 57~90 MB입니다.
@@ -69,23 +69,27 @@ bash pob-mac/compile-module.sh -DPOB_GUIDE_TEST
 bash pob-mac/install.sh --test
 python3 pob-mac/tests/gui.py
 python3 pob-mac/tests/gui.py --legacy
+python3 pob-mac/tests/tabs.py
 ```
+
+`tabs.py`는 앱 안에서 보관함, 가이드, 캐릭터 가져오기를 순서대로 전환합니다. 첫 순회를 제외한 18회에 대해 요청부터 새 화면의 두 번째 `requestAnimationFrame` 콜백까지의 시간을 집계합니다. 실제 모니터에 표시된 시각이나 편집기 프레임 속도는 이 측정에 포함되지 않습니다.
 
 PoB 엔진은 시작 시 연결 대상이 없는 패시브 노드에 경고를 출력합니다. 모든 수치의 게임 내 일치 여부는 검증하지 않았습니다.
 
 ### Windows x64
 
-Git, Python 3.11 이상, Node.js 24, Rust stable MSVC x64, CMake, Visual Studio C++ 빌드 도구와 WebView2 Runtime이 있는 Windows에서 실행합니다. 최초 빌드는 고정한 SimpleGraphic 소스와 vcpkg 의존성을 받습니다. 엔진 코드를 변경한 경우 먼저 `python windows-engine/build.py`를 실행하세요.
+Git, Python 3.11 이상, Node.js 24, Rust stable MSVC x64, CMake, Visual Studio C++ 빌드 도구와 WebView2 Runtime이 있는 Windows에서 실행합니다. 최초 빌드는 고정한 SimpleGraphic 소스와 vcpkg 의존성을 받습니다. 엔진 빌드 스크립트나 패치가 바뀌면 런타임을 다시 빌드합니다.
 
 ```powershell
 python pob-windows/package.py
 ```
 
-Windows는 Rust와 Win32로 창과 탭을 관리합니다. 로컬 화면에는 WebView2를 사용하고 PoB 0.28.0의 Lua 계산과 인증 흐름을 유지합니다. .NET 설치는 필요하지 않습니다. 임시 프로필에서 보관함과 DB 패치, 모의 인증, 캐릭터를 바로 열거나 저장한 뒤 여는 동작, 콘솔 표시 여부를 검사합니다. 테스트용 Lua 파일은 배포 ZIP을 닫은 후 별도 실행 폴더에 추가합니다. 양쪽 패키지의 출력 위치는 `storage/pob-mac/dist/`입니다.
+Windows는 Rust와 Win32로 창과 탭을 관리합니다. 로컬 화면에는 WebView2를 사용하고 PoB 0.28.0의 Lua 계산과 인증 흐름을 유지합니다. .NET 설치는 필요하지 않습니다. 임시 프로필에서 보관함과 DB 패치를 검증합니다. 모의 인증으로 가져온 캐릭터를 바로 열 때와 저장 후 다시 열 때의 결과도 확인합니다. 실행 중 별도 창이 나타나거나 앱이 최소화되는지 감시하고, 휴지통 작업이 끝나기 전에 탭을 바꿀 수 있는지 검사합니다. 테스트용 Lua 파일은 배포 ZIP을 닫은 후 별도 실행 폴더에 추가합니다. 양쪽 패키지의 출력 위치는 `storage/pob-mac/dist/`입니다.
 
 ## 소스 구성
 
-- `pob-windows/`에 WinForms와 WebView2로 구성한 창, PoB 연결 코드, 빌드 도구가 있습니다.
+- `pob-windows/`에 Rust와 Win32, WebView2로 구성한 창, PoB 연결 코드, 빌드 도구가 있습니다.
+- `pob-mac/desktop.patch`는 두 플랫폼의 입력 대기 방식과 편집기가 가려져 있을 때의 화면 갱신을 제어합니다. `windows-engine/embedded.patch`는 Windows 창을 앱에 연결하기 전까지 숨기고 최상위 창 기준으로 포커스를 확인합니다.
 - `pob-mac/retina.patch`는 macOS에서 창 크기와 렌더링 픽셀 수를 동기화하고 스크린샷을 사용자 폴더에 저장합니다.
 - `pob-mac/stage-trees.py`는 두 플랫폼에 동일한 1.0 트리와 구버전 파일 검증 목록을 만듭니다. `pob-mac/guide/treecache.lua`와 `treeworker.lua`가 버전 확인, 백그라운드 다운로드와 검증을 담당합니다.
 
