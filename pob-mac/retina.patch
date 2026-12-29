@@ -1,0 +1,45 @@
+diff --git a/engine/system/win/sys_main.cpp b/engine/system/win/sys_main.cpp
+index c24b135..2447f89 100644
+--- a/engine/system/win/sys_main.cpp
++++ b/engine/system/win/sys_main.cpp
+@@ -752,6 +752,24 @@ bool sys_main_c::Run(int argc, char** argv)
+ 				Exit();
+ 				break;
+ 			}
++#ifdef __APPLE__
++			// Cocoa can change the backing scale without a resize, and GLFW
++			// reports framebuffer and point sizes in separate callbacks. Take
++			// one consistent snapshot after all window events, before drawing.
++			if (!minimized) {
++				int w, h, pixelsW, pixelsH;
++				glfwGetWindowSize(wnd, &w, &h);
++				glfwGetFramebufferSize(wnd, &pixelsW, &pixelsH);
++				if (w > 0 && h > 0 && pixelsW > 0 && pixelsH > 0) {
++					auto& current = video->vid;
++					current.size[0] = w;
++					current.size[1] = h;
++					current.fbSize[0] = pixelsW;
++					current.fbSize[1] = pixelsH;
++					current.dpiScale = static_cast<float>(pixelsW) / w;
++				}
++			}
++#endif
+ 			core->Frame();
+ 
+ 			if (threadError) {
+diff --git a/engine/system/win/sys_video.cpp b/engine/system/win/sys_video.cpp
+index fef1721..de053b3 100644
+--- a/engine/system/win/sys_video.cpp
++++ b/engine/system/win/sys_video.cpp
+@@ -728,6 +728,11 @@ void sys_video_c::SizeChanged(int width, int height, bool max)
+ 	if (!glfwGetWindowAttrib(wnd, GLFW_ICONIFIED)) {
+ 		vid.size[0] = width;
+ 		vid.size[1] = height;
++#ifdef __APPLE__
++		// The framebuffer callback can precede this logical resize.
++		if (width > 0 && vid.fbSize[0] > 0)
++			vid.dpiScale = static_cast<float>(vid.fbSize[0]) / width;
++#endif
+ 		vid.maximised = max;
+ 	}
+ }

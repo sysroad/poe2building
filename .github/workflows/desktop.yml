@@ -19,7 +19,6 @@ permissions:
 jobs:
   mac:
     name: Apple Silicon
-    if: "!contains(github.event.head_commit.message, '[windows-only]')"
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -104,3 +103,63 @@ jobs:
           compression-level: 0
           retention-days: 5
           path: storage/pob-mac/dist/PoE2-Builds-*-win-x64.zip
+
+  publish:
+    name: Publish desktop release
+    if: github.repository == 'sysroad/poe2building' && github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, '[release v0.0.1]')
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency: publish-v0.0.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: uploads
+      - name: Verify both packages and prepare the update feed
+        run: |
+          set -euo pipefail
+          node release/prepare.mjs uploads
+          cd uploads
+          sha256sum -c SHA256SUMS
+          unzip -tq PoE2-Builds-0.0.1-win-x64.zip
+          test "$(wc -l < SHA256SUMS)" = 4
+      - name: Publish only after all five assets are uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v0.0.1
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "The release already exists. No changes made."
+            exit 1
+          fi
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "PoE 2 Builds 0.0.1" \
+            --notes-file release/0.0.1.md uploads/PoE2-Builds-0.0.1-arm64.dmg \
+            uploads/PoE2-Builds-0.0.1-win-x64.zip uploads/PoE2-Guide.sqlite uploads/updates.json uploads/SHA256SUMS
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft and .tag_name=="v0.0.1") | .id')
+          test -n "$release_id"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq '.assets[] | [.name,.size,.state,.digest] | @tsv' > checks.tsv
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          files=list(Path("uploads").iterdir())
+          rows=[row.split("\t") for row in Path("checks.tsv").read_text().splitlines()]
+          assert len(rows)==len(files)==5
+          assert {row[0] for row in rows}=={p.name for p in files}
+          for name,size,state,digest in rows:
+              f=Path("uploads")/name
+              assert f.stat().st_size==int(size) and state=="uploaded"
+              assert digest=="sha256:"+hashlib.file_digest(f.open("rb"),"sha256").hexdigest()
+          PY
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json url,tagName,isDraft

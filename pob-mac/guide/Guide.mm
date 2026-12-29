@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
 #import "GuideDB.h"
 #include <lua.hpp>
@@ -98,11 +99,19 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
        [url.scheme isEqual:@"https"]&&url.host.length&&!url.user&&!url.password)[NSWorkspace.sharedWorkspace openURL:url];
     finish(local||video?WKNavigationActionPolicyAllow:WKNavigationActionPolicyCancel);
 }
+// ANGLE sizes its Metal drawable from the host layer, including when
+// AppKit moves a maximized window between displays under a web view.
+- (void)syncDisplay:(NSNotification *)event {
+    NSView *view=_pob.contentView;
+    CGFloat scale=_pob.backingScaleFactor;
+    if(view.layer && scale>0 && view.layer.contentsScale!=scale)view.layer.contentsScale=scale;
+}
 - (void)focusPoB:(id)sender {
     if(!_editorReady){
         _bar.version.stringValue=@"PoB 편집기 준비 중…";
         return;
     }
+    [self syncDisplay:nil];
     _web.hidden=YES;
     [_bar select:1];
     [_pob makeFirstResponder:_pob.contentView];
@@ -344,6 +353,9 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
     _bar=[[GuideBar alloc] initWithWidth:_pob.contentView.bounds.size.width target:self];
     accessory.view=_bar;
     [_pob addTitlebarAccessoryViewController:accessory];
+    for(NSString *event in @[NSWindowDidChangeBackingPropertiesNotification,NSWindowDidChangeScreenNotification,NSWindowDidResizeNotification])
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(syncDisplay:) name:event object:_pob];
+    [self syncDisplay:nil];
     [_bar select:1];
     _home=[NSURL fileURLWithPath:@(getenv("POB_MAC_USER_DIR")) isDirectory:YES];
     _resources=[[NSURL fileURLWithPath:@(getenv("SG_BASE_PATH")) isDirectory:YES] URLByAppendingPathComponent:@"Guide"];
@@ -425,6 +437,37 @@ static int cardTitle(lua_State *L){
 static int editor(lua_State *L){[desktop focusPoB:nil];return 0;}
 static int mode(lua_State *L){
 #ifdef POB_GUIDE_TEST
+    static int tick=0;
+    static NSScreen *startScreen;
+    ++tick;
+    NSWindow *window=desktop.pob;
+    if(tick==1)startScreen=window.screen;
+    if(tick==15||tick==54){
+        NSScreen *dest=startScreen;
+        if(tick==15)for(NSScreen *candidate in NSScreen.screens){
+            if(candidate.backingScaleFactor!=startScreen.backingScaleFactor){dest=candidate;break;}
+        }
+        NSRect rect=NSInsetRect(dest.visibleFrame,20,30);
+        [window setFrame:rect display:YES animate:NO];
+    }
+    if(tick==9||tick==36||tick==75){
+        NSView *view=window.contentView;
+        NSSize pixels=[view convertSizeToBacking:view.bounds.size];
+        lua_getglobal(L,"GetScreenSize");lua_call(L,0,2);
+        int w=lua_tointeger(L,-2),h=lua_tointeger(L,-1);lua_pop(L,2);
+        lua_getglobal(L,"GetScreenScale");lua_call(L,0,1);
+        double dpi=lua_tonumber(L,-1);lua_pop(L,1);
+        fprintf(stderr,"WK TEST render %d screens=%lu points=%.0fx%.0f scale=%.2f pixels=%.0fx%.0f engine=%dx%d dpi=%.3f layer=%.1f\n",tick,(unsigned long)NSScreen.screens.count,view.bounds.size.width,view.bounds.size.height,window.backingScaleFactor,pixels.width,pixels.height,w,h,dpi,view.layer.contentsScale);
+        if(w!=pixels.width||h!=pixels.height||fabs(dpi-window.backingScaleFactor)>0.001)
+            fprintf(stderr,"WK TEST ERROR invalid display dimensions\n");
+        for(CALayer *layer in view.layer.sublayers){
+            if([layer isKindOfClass:CAMetalLayer.class]){
+                CGSize size=((CAMetalLayer *)layer).drawableSize;
+                if(!CGSizeEqualToSize(size,pixels))fprintf(stderr,"WK TEST ERROR invalid Metal drawable\n");
+                fprintf(stderr,"WK TEST metal %.0fx%.0f scale=%.2f frame=%.0fx%.0f\n",size.width,size.height,layer.contentsScale,layer.frame.size.width,layer.frame.size.height);
+            }
+        }
+    }
     if(lua_toboolean(L,2)){
         fprintf(stderr,"WK TEST loaded local build level=%d\n",(int)lua_tointeger(L,3));
     }
