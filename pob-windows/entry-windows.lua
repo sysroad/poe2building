@@ -21,16 +21,24 @@ local function query(op, text)
     if n > 0 then return ffi.string(buf, n) end
 end
 local function send(op, text) return bridge(op, text, nil, 0) end
-local lastMode, deferredOpen
+local lastMode, deferredOpen, attached
 package.preload.poeguide = function()
+    local function attach(path)
+        local context = glfw.glfwGetCurrentContext()
+        if context == nil then return end
+        local window = glfw.glfwGetWin32Window(context)
+        local id = tonumber(ffi.cast("uintptr_t", window))
+        send(0, string.format("%.0f", id) .. "\n" .. path)
+        attached = true
+    end
     return {
-        start = function(path)
-            local window = glfw.glfwGetWin32Window(glfw.glfwGetCurrentContext())
-            local id = tonumber(ffi.cast("uintptr_t", window))
-            send(0, string.format("%.0f", id) .. "\n" .. path)
-        end,
+        start = attach,
         visible = function() return send(1) == 1 end,
-        editor = function() send(2) end,
+        editor = function()
+            -- A startup error can precede guide.start. Keep its diagnostic in the host.
+            if not attached then attach(home .. "/Builds/") end
+            send(2)
+        end,
         library = function() send(3) end,
         show = function() send(4) end,
         update = function() send(5) end,

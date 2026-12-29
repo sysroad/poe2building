@@ -1,6 +1,8 @@
 // The fixture is injected in the temporary staging directory after packaging.
 // Run through WebView2 so the character test covers both asynchronous UI loops.
 use super::*;
+use std::sync::atomic::AtomicBool;
+pub(super) static MINIMIZED: AtomicBool = AtomicBool::new(false);
 pub(crate) fn trace(step: &str) {
     use std::io::Write;
     if let Ok(app) = std::env::current_exe() {
@@ -25,6 +27,26 @@ impl Check {
         self.step == 12
     }
     pub(super) fn tick(&mut self, shell: &mut Shell) -> Result<()> {
+        ensure!(
+            !MINIMIZED.load(Ordering::Relaxed),
+            "unexpected host minimize/restore"
+        );
+        ensure!(
+            !engine::standalone_editor_shown(),
+            "standalone GLFW editor flashed"
+        );
+        if !self.done() && !shell.engine.child.0.is_null() {
+            unsafe {
+                ensure!(
+                    GetParent(shell.engine.child)? == shell.win.panel,
+                    "editor detached"
+                );
+                ensure!(
+                    IsWindowVisible(shell.engine.child).as_bool() == (shell.tab == Tab::Editor),
+                    "editor visibility does not match active tab"
+                );
+            }
+        }
         self.ticks += 1;
         if self.ticks == 1 {
             trace(&format!("step {}", self.step));

@@ -73,8 +73,11 @@ def licenses(dest, metadata):
 
 def build():
     triple='x86_64-pc-windows-msvc'
-    if not (cache/'runtime/SimpleGraphic.dll').is_file():
-        run(sys.executable,root/'windows-engine/build.py')
+    builder=root/'windows-engine/build.py'
+    stamp=cache/'runtime/engine.sha256'
+    if (not (cache/'runtime/SimpleGraphic.dll').is_file() or not stamp.is_file()
+            or stamp.read_text()!=hashlib.sha256(builder.read_bytes()).hexdigest()):
+        run(sys.executable,builder)
     run('cargo','build','--locked','--release','--target',triple,cwd=win)
     metadata=json.loads(subprocess.check_output(['cargo','metadata','--format-version','1',
                         '--locked','--filter-platform',triple],cwd=win))

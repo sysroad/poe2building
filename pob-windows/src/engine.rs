@@ -35,6 +35,7 @@ struct Bridge {
     deleted: Mutex<VecDeque<String>>,
 }
 // Observe every show event during the test. Never hide an already visible window.
+static TOP_LEVEL_EDITOR: AtomicBool = AtomicBool::new(false);
 static FLASHED: AtomicBool = AtomicBool::new(false);
 static CONSOLE: AtomicIsize = AtomicIsize::new(0);
 unsafe extern "system" fn startup_window(
@@ -57,13 +58,28 @@ unsafe extern "system" fn startup_window(
         }
         let mut name = [0u16; 64];
         let n = GetClassNameW(window, &mut name);
-        if String::from_utf16_lossy(&name[..n as usize]) == "SimpleGraphic Console Class" {
+        let class = String::from_utf16_lossy(&name[..n as usize]);
+        if event == EVENT_OBJECT_SHOW && GetWindowLongW(window, GWL_STYLE) as u32 & WS_CHILD.0 == 0
+        {
+            let mut title = [0u16; 128];
+            let len = GetWindowTextW(window, &mut title);
+            if class.starts_with("GLFW")
+                || String::from_utf16_lossy(&title[..len as usize])
+                    .starts_with("Path of Building (PoE2)")
+            {
+                TOP_LEVEL_EDITOR.store(true, Ordering::Release);
+            }
+        }
+        if class == "SimpleGraphic Console Class" {
             CONSOLE.store(window.0 as isize, Ordering::Release);
             if event == EVENT_OBJECT_SHOW {
                 FLASHED.store(true, Ordering::Release);
             }
         }
     }
+}
+pub fn standalone_editor_shown() -> bool {
+    TOP_LEVEL_EDITOR.load(Ordering::Acquire)
 }
 pub fn console_hidden() -> bool {
     let hwnd = CONSOLE.load(Ordering::Acquire);
@@ -136,15 +152,32 @@ impl Engine {
             let mut pid = 0;
             GetWindowThreadProcessId(child, Some(&mut pid));
             ensure!(pid == GetCurrentProcessId(), "invalid engine window");
-            let style = (GetWindowLongW(child, GWL_STYLE) as u32
-                & !(WS_POPUP | WS_CAPTION | WS_THICKFRAME).0)
-                | WS_CHILD.0;
-            SetWindowLongW(child, GWL_STYLE, style as i32);
+            // The engine leaves GLFW hidden, including when its saved setting
+            // requested a maximized window. Show it only as a verified child.
+            let style = GetWindowLongW(child, GWL_STYLE) as u32;
+            ensure!(
+                style & (WS_VISIBLE | WS_MAXIMIZE | WS_MINIMIZE).0 == 0,
+                "독립 편집기 창이 감지됐습니다. 최신 ZIP 전체를 새 폴더에 풀어 주세요."
+            );
+            let embedded = (style & !(WS_POPUP | WS_OVERLAPPEDWINDOW).0) | WS_CHILD.0;
+            SetWindowLongW(child, GWL_STYLE, embedded as i32);
             let _ = SetParent(child, Some(parent));
             ensure!(
-                GetParent(child)? == parent,
+                GetParent(child)? == parent
+                    && GetWindowLongW(child, GWL_STYLE) as u32 & WS_CHILD.0 != 0,
                 "편집기 창을 연결하지 못했습니다."
             );
+            let mut bounds = RECT::default();
+            GetClientRect(parent, &mut bounds)?;
+            SetWindowPos(
+                child,
+                None,
+                0,
+                0,
+                bounds.right.max(1),
+                bounds.bottom.max(1),
+                SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW,
+            )?;
         }
         self.child = child;
         if self.closing {

@@ -258,10 +258,16 @@ impl Page {
         }
         Ok(())
     }
-    pub fn show(&self, visible: bool) -> Result<()> {
+    pub fn moved(&self) -> Result<()> {
+        unsafe {
+            self.controller.NotifyParentWindowPositionChanged()?;
+        }
+        Ok(())
+    }
+    pub fn show(&self, visible: bool, focus: bool) -> Result<()> {
         unsafe {
             self.controller.SetIsVisible(visible)?;
-            if visible {
+            if visible && focus {
                 let _ = self
                     .controller
                     .MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);

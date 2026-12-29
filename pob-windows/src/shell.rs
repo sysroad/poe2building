@@ -42,6 +42,7 @@ pub enum Event {
     Message(Tab, String),
     External(String),
     Resize,
+    Move,
     Check,
     Close,
     Click(usize),
@@ -157,7 +158,11 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     unsafe {
         match msg {
-            WM_SIZE | WM_MOVE => post(Event::Resize),
+            WM_SIZE if wp.0 == SIZE_MINIMIZED as usize => {
+                verify::MINIMIZED.store(true, Ordering::Relaxed);
+            }
+            WM_SIZE => post(Event::Resize),
+            WM_MOVE => post(Event::Move),
             WM_COMMAND if wp.0 >> 16 == BN_CLICKED as usize => post(Event::Click(wp.0 & 65535)),
             WM_CLOSE => post(Event::Close),
             WM_DPICHANGED => {
@@ -306,7 +311,20 @@ impl Window {
             }
             MoveWindow(self.panel, 0, r.top, r.right, r.bottom - r.top, true)?;
             if !child.0.is_null() && IsWindow(Some(child)).as_bool() {
-                let _ = MoveWindow(child, 0, 0, r.right, r.bottom - r.top, true);
+                let mut old = RECT::default();
+                if GetClientRect(child, &mut old).is_ok()
+                    && (old.right != r.right || old.bottom != r.bottom - r.top)
+                {
+                    let _ = SetWindowPos(
+                        child,
+                        None,
+                        0,
+                        0,
+                        r.right,
+                        r.bottom - r.top,
+                        SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+                    );
+                }
             }
             Ok(r)
         }
@@ -332,7 +350,14 @@ impl Shell {
         self.pages[tab as usize].as_ref()
     }
     fn resize(&self) -> Result<()> {
-        let r = self.win.layout(self.engine.child)?;
+        if unsafe { IsIconic(self.win.hwnd) }.as_bool() {
+            return Ok(());
+        }
+        let r = self.win.layout(if self.tab == Tab::Editor {
+            self.engine.child
+        } else {
+            HWND::default()
+        })?;
         if r.bottom > r.top {
             for page in self.pages.iter().flatten() {
                 page.resize(r)?;
@@ -363,21 +388,36 @@ impl Shell {
             for button in &self.win.bar {
                 let _ = InvalidateRect(Some(*button), None, false);
             }
-            let _ = ShowWindow(
+            SetWindowPos(
                 self.win.panel,
-                if tab == Tab::Editor { SW_SHOW } else { SW_HIDE },
-            );
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOACTIVATE
+                    | SWP_NOMOVE
+                    | SWP_NOSIZE
+                    | SWP_NOZORDER
+                    | if tab == Tab::Editor {
+                        SWP_SHOWWINDOW
+                    } else {
+                        SWP_HIDEWINDOW
+                    },
+            )?;
         }
         self.resize()?;
+        let foreground =
+            unsafe { GetForegroundWindow() == self.win.hwnd && !IsIconic(self.win.hwnd).as_bool() };
         for t in TABS {
             if let Some(page) = self.page(t) {
-                page.show(t == tab)?;
+                page.show(t == tab, foreground)?;
             }
         }
         match tab {
             Tab::Editor => {
                 self.engine.closing = false;
-                if !self.engine.child.0.is_null() {
+                if !self.engine.child.0.is_null() && foreground {
                     unsafe {
                         let _ = SetFocus(Some(self.engine.child));
                     }
@@ -579,6 +619,11 @@ impl Shell {
     fn handle(&mut self, event: Event) -> Result<bool> {
         match event {
             Event::Resize => self.resize()?,
+            Event::Move => {
+                if let Some(page) = self.page(self.tab) {
+                    page.moved()?;
+                }
+            }
             Event::Click(2) => self.editor("editor", None)?,
             Event::Click(id @ 1..=4) => self.display(TABS[id - 1])?,
             Event::Click(5) | Event::Update => self.check(true)?,
