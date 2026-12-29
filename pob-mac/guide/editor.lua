@@ -65,6 +65,116 @@ function ui.tab(key,text,x,y,w,h,selected,hover)
 	DrawString(x0+22,y+floor((h-size)/2),"LEFT",size,"VAR",text)
 end
 
+-- Translate only the tooltip. Keep PoB's original warning keys for deduplication
+-- and use the current locale even if the user switched after the last calculation.
+local warnings = {
+	["Your unreserved Spirit is negative"]="정신력 점유량이 최대 정신력을 초과합니다.",
+	["Your unreserved Mana is negative"]="마나 점유량이 최대 마나를 초과합니다.",
+	["Your unreserved Life is below 1"]="점유 후 남은 생명력이 1 미만입니다.",
+	["You have too many passive points allocated"]="배정한 패시브 포인트가 한도를 초과합니다.",
+	["You have too many ascendancy points allocated"]="배정한 전직 포인트가 한도를 초과합니다.",
+	["You have too many secondary ascendancy points allocated"]="배정한 보조 전직 포인트가 한도를 초과합니다.",
+	["You do not have enough Accuracy for Precise Technique"]="정확한 기술을 적용하기에 정확도가 부족합니다.",
+	["You cannot pay Life costs of skills while You have Energy Shield and have Eternal Life allocated"]=
+		"영원한 생을 할당한 상태에서 에너지 보호막이 남아 있으면 생명력으로 스킬 비용을 지불할 수 없습니다.",
+}
+local attributes = { Strength="힘", Dexterity="민첩", Intelligence="지능" }
+local resources = {
+	Life="생명력", Mana="마나", ["Runic Ward"]="룬 수호", Rage="격노", ["Energy Shield"]="에너지 보호막",
+	["Energy Shield and Mana"]="에너지 보호막 및 마나", ["Unreserved life%"]="비점유 생명력 비율", ["Unreserved Mana%"]="비점유 마나 비율",
+}
+local damage = {
+	bleed="출혈", ignite="점화", ["burning ground"]="용암 지대", poison="중독", ["caustic ground"]="부식성 지대",
+	dot="지속", ["full dot"]="전체 지속", ["minion bleed"]="소환수 출혈", ["minion ignite"]="소환수 점화",
+	["minion poison"]="소환수 중독", ["minion dot"]="소환수 지속",
+}
+local function names(text)
+	if not PobToolsTranslateDisplay then return text end
+	return (text:gsub("[^,]+",function(part)
+		local space, name = part:match("^(%s*)(.*)$")
+		return space..(PobToolsTranslateDisplay(name) or name)
+	end))
+end
+function ui.warning(text)
+	if type(text) ~= "string" or (PobToolsGetTranslate and not PobToolsGetTranslate()) then return text end
+	if warnings[text] then return warnings[text] end
+	local attr, target = text:match("^You do not meet the (%a+) requirement of (.+)$")
+	if attributes[attr] then
+		if target == "your total "..attr.." support gems." then target = attributes[attr].." 보조 젬 전체" end
+		return attributes[attr].." 요구치 미충족  ·  "..names(target)
+	end
+	local points, set = text:match("^You have (%d+) Weapon set (%d+) passives available$")
+	if points then return "무기 세트 "..set.."에 패시브 포인트를 "..points.."점 더 배정할 수 있습니다." end
+	points, set = text:match("^You have allocated (%d+) too many weapon set (%d+) passives$")
+	if points then return "무기 세트 "..set.."에 패시브 포인트를 "..points.."점 초과 배정했습니다." end
+	local kind = text:lower():match("^(.+) dps exceeds in game limit$")
+	if damage[kind] then return damage[kind].." 초당 피해가 게임 내 한도를 초과합니다." end
+	local pool, skills = text:match("^You do not have enough (.-) to use: (.+)$")
+	if resources[pool] then return resources[pool].." 부족으로 사용 불가  ·  "..names(skills) end
+	local count, limit = text:match("^Enabled charms exceed available charm slots %((%d+) enabled, (%d+) available%).$")
+	if count then return "호신부 슬롯이 부족합니다. "..count.."개 활성화, 최대 "..limit.."개" end
+	local jewel = text:match("^You are exceeding jewel limit with the jewel (.+)$")
+	if jewel then return "주얼 장착 한도 초과  ·  "..names(jewel) end
+	local augment = text:match("^You are exceeding augment limit with: (.+)$")
+	if augment then return "증강물 장착 한도 초과  ·  "..names(augment) end
+	local group = text:match("^You have too many gems in your (.+) socket group$")
+	if group then return "홈 그룹의 젬 개수 초과  ·  "..names(group) end
+	local gem, maxGems, extra = text:match("^You have too many (.+) lineage support gems allocated%. Max allowed is (%d+)%.(.*)$")
+	if gem then
+		local where = extra:match("^ Locations: (.+)$")
+		return "혈통 보조 젬 한도 초과  ·  "..names(gem).." (최대 "..maxGems.."개)"..(where and "  ·  "..names(where) or "")
+	end
+	limit, count = text:match("^You have too many gem groups allocated%. Max allowed is (%d+)%. You have (%d+) non%-item/non%-granted gem groups allocated%.$")
+	if limit then return "젬 그룹 한도 초과  ·  직접 배정한 그룹 "..count.."개, 최대 "..limit.."개" end
+	return text
+end
+
+function ui.detachFile(build)
+	build.dbFileName, build.libraryTitle, build.trashed = false, nil, true
+end
+
+function ui.confirmTrash(build)
+	local bridge, path = require("poeguide"), build.dbFileName
+	if not path then return end
+	local stamp = bridge.editorTrash(path)
+	local function failed()
+		main:OpenMessagePopup("삭제 실패", "휴지통으로 옮기지 못했습니다. 파일 변경 여부와 폴더 권한을 확인하세요.")
+	end
+	if not stamp then return failed() end
+	local function fit(text)
+		text = text:gsub("%c", " "):gsub("%^", "＾")
+		local utf8 = require("lua-utf8")
+		local n = utf8.len(text)
+		if DrawStringWidth(16,"VAR",text) <= 462 then return text end
+		repeat
+			n = floor(n * 0.8)
+			local short = utf8.sub(text,1,floor(n/2)).."…"..utf8.sub(text,-math.ceil(n/2))
+			if DrawStringWidth(16,"VAR",short) <= 462 then return short end
+		until n <= 2
+		return "…"
+	end
+	local function label(y,text)
+		return new("LabelControl"):LabelControl(nil,{0,y,0,16},text)
+	end
+	local relative = path:sub(1,#main.buildPath) == main.buildPath and path:sub(#main.buildPath+1) or path
+	local controls = {
+		label(30,ui.gold..fit(build.libraryTitle or build.buildName)),
+		label(53,ui.muted..fit(relative)),
+		label(88,"XML 파일과 카드 정보를 함께 휴지통으로 옮깁니다."),
+		label(111,ui.muted.."편집 중인 내용은 화면에 남으며 다시 저장할 수 있습니다."),
+	}
+	controls.cancel = new("ButtonControl"):ButtonControl(nil,{-80,149,88,28},"취소",function()
+		main:ClosePopup()
+	end)
+	controls.confirm = new("ButtonControl"):ButtonControl(nil,{50,149,148,28},"^xFFB7AD휴지통으로 이동",function()
+		main:ClosePopup()
+		if build.dbFileName ~= path or not bridge.editorTrash(path,stamp) then return failed() end
+		ui.detachFile(build)
+	end)
+	controls.confirm.overSizeText = -4
+	main:OpenPopup(510,200,"이 빌드를 삭제할까요?",controls,"cancel",nil,"cancel")
+end
+
 function ui.vitals(output)
 	for i,pair in ipairs({{"생명력","Life","^xEDAFA4"},{"마나","Mana","^xA7C3FF"},{"보호막","EnergyShield","^xA3E1DF"}}) do
 		local x=12+(i-1)*98

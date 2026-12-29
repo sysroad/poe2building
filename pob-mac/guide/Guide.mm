@@ -123,6 +123,16 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
 - (void)character:(id)sender {
     [self display:2];
 }
+- (BOOL)recycle:(NSURL *)folder{
+#ifdef POB_GUIDE_TEST
+    NSURL *bin=[self.home URLByAppendingPathComponent:@"QA Trash" isDirectory:YES];
+    NSFileManager *fm=NSFileManager.defaultManager;
+    return [fm createDirectoryAtURL:bin withIntermediateDirectories:YES attributes:nil error:nil]&&
+           [fm moveItemAtURL:folder toURL:[bin URLByAppendingPathComponent:folder.lastPathComponent] error:nil];
+#else
+    return [NSFileManager.defaultManager trashItemAtURL:folder resultingItemURL:nil error:nil];
+#endif
+}
 - (void)refreshCards:(NSString *)message success:(BOOL)success {
     if(_web!=_libraryView||_web.hidden||![_web.URL.path isEqual:@"/library.html"])return;
     // Publish an immutable scan only if it still belongs to this root and
@@ -200,11 +210,7 @@ static BOOL confirm(NSString *title,NSString *body,NSString *ok=nil){
     }
     else if(library&&[action isEqual:@"trash"]&&safeName(key)&&[message.body[@"modified"] isKindOfClass:NSNumber.class]){
         NSURL *file=[_builds trash:key modified:message.body[@"modified"] recycle:^BOOL(NSURL *folder){
-#ifdef POB_GUIDE_TEST
-            return [NSFileManager.defaultManager moveItemAtURL:folder toURL:[self.home URLByAppendingPathComponent:@"QA Trash"] error:nil];
-#else
-            return [NSFileManager.defaultManager trashItemAtURL:folder resultingItemURL:nil error:nil];
-#endif
+            return [self recycle:folder];
         }];
         if(file){
             if(!_removed)_removed=[NSMutableArray array];
@@ -510,6 +516,21 @@ static int saveCharacter(lua_State *L){
     if(!title)return 0;
     lua_pushstring(L,title.UTF8String);return 1;
 }
+static int editorTrash(lua_State *L){
+    NSURL *file=[NSURL fileURLWithPath:@(luaL_checkstring(L,1)) isDirectory:NO];
+    if(lua_gettop(L)==1){
+        NSNumber *stamp=[desktop.builds trashVersion:file];
+        if(!stamp)return 0;
+        lua_pushnumber(L,stamp.doubleValue);
+    }else{
+        NSNumber *stamp=@((long long)luaL_checknumber(L,2));
+        NSURL *removed=[desktop.builds trashFile:file modified:stamp recycle:^BOOL(NSURL *folder){
+            return [desktop recycle:folder];
+        }];
+        lua_pushboolean(L,removed!=nil);
+    }
+    return 1;
+}
 static int deleted(lua_State *L){
     if(!desktop.removed.count)return 0;
     lua_pushstring(L,desktop.removed.firstObject.UTF8String);
@@ -528,6 +549,6 @@ static int poll(lua_State *L){
     return 3;
 }
 extern "C" int luaopen_poeguide(lua_State *L){
-    const luaL_Reg methods[]={{"ready",ready},{"characterPoll",characterPoll},{"renderCharacter",renderCharacter},{"saveCharacter",saveCharacter},{"start",start},{"show",show},{"cardTitle",cardTitle},{"update",update},{"library",library},{"editor",editor},{"visible",visible},{"mode",mode},{"poll",poll},{"deleted",deleted},{nullptr,nullptr}};
+    const luaL_Reg methods[]={{"ready",ready},{"characterPoll",characterPoll},{"renderCharacter",renderCharacter},{"saveCharacter",saveCharacter},{"start",start},{"show",show},{"cardTitle",cardTitle},{"update",update},{"library",library},{"editor",editor},{"visible",visible},{"mode",mode},{"poll",poll},{"deleted",deleted},{"editorTrash",editorTrash},{nullptr,nullptr}};
     luaL_register(L,"poeguide",methods);return 1;
 }

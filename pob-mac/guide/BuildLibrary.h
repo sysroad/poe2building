@@ -14,6 +14,8 @@
 - (NSArray *)cards;
 - (NSURL *)resolve:(NSString *)key;
 - (NSURL *)trash:(NSString *)key modified:(NSNumber *)modified recycle:(BOOL (^)(NSURL *))recycle;
+- (NSNumber *)trashVersion:(NSURL *)file;
+- (NSURL *)trashFile:(NSURL *)file modified:(NSNumber *)modified recycle:(BOOL (^)(NSURL *))recycle;
 - (NSString *)importData:(NSData *)data title:(NSString *)name;
 @end
 
@@ -178,12 +180,21 @@ static NSDictionary *readCard(NSURL *url){
     NSURL *original=_files[key];
     if(!original||![_originals[key][@"modified"] isEqual:modified])return nil;
     NSURL *file=[NSURL fileURLWithPath:original.path isDirectory:NO];
+    NSString *folder=[_root.URLByResolvingSymlinksInPath.path stringByAppendingPathComponent:_originals[key][@"folder"]];
+    if(![file.URLByResolvingSymlinksInPath.path.stringByDeletingLastPathComponent.precomposedStringWithCanonicalMapping
+         isEqual:folder.precomposedStringWithCanonicalMapping])return nil;
+    return [self trashFile:file modified:modified recycle:recycle];
+}
+- (NSNumber *)trashVersion:(NSURL *)file{
     NSDate *date=nil;
-    if(![self inside:file]||
-       ![file.URLByResolvingSymlinksInPath.path.stringByDeletingLastPathComponent.precomposedStringWithCanonicalMapping
-         isEqual:[_root.URLByResolvingSymlinksInPath.path.precomposedStringWithCanonicalMapping stringByAppendingPathComponent:_originals[key][@"folder"]]]||
+    if(![self inside:file]||![file.pathExtension.lowercaseString isEqual:@"xml"]||
+       [file.lastPathComponent hasPrefix:@"."]||[file.lastPathComponent isEqual:@"~~temp~~.xml"]||
        ![file getResourceValue:&date forKey:NSURLContentModificationDateKey error:nil]||
-       (long long)(date.timeIntervalSince1970*1000)!=modified.longLongValue||!inspectBuild(readBuild(file)))return nil;
+       !inspectBuild(readBuild(file)))return nil;
+    return @((long long)(date.timeIntervalSince1970*1000));
+}
+- (NSURL *)trashFile:(NSURL *)file modified:(NSNumber *)modified recycle:(BOOL (^)(NSURL *))recycle{
+    if(![[self trashVersion:file] isEqual:modified])return nil;
     NSURL *info=infoFile(file);
     struct stat st;
     BOOL annotated=lstat(info.fileSystemRepresentation,&st)==0;

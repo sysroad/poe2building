@@ -42,6 +42,11 @@ package.preload.poeguide = function()
         end,
         characterPoll = function() return query(9) end,
         deleted = function() return query(12) end,
+        editorTrash = function(path, modified)
+            local answer = query(13, json.encode({path=path, modified=modified}))
+            if modified then return answer == "ok" end
+            return tonumber(answer)
+        end,
         renderCharacter = function(state) send(10, state) end,
         saveCharacter = function(xml, title)
             return query(11, json.encode({ xml = xml, title = title }))

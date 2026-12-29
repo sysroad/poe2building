@@ -2544,7 +2544,7 @@ index a35456f..b3e0e74 100644
 -return code, errMsg, state, port
 +return nil, "timeout"
 diff --git a/src/Modules/Build.lua b/src/Modules/Build.lua
-index f408567..b592827 100644
+index f408567..9323cc3 100644
 --- a/src/Modules/Build.lua
 +++ b/src/Modules/Build.lua
 @@ -21,6 +21,7 @@ end
@@ -2578,7 +2578,7 @@ index f408567..b592827 100644
  	else
  		if self:LoadDBFile() then
  			self:CloseBuild()
-@@ -97,91 +98,61 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+@@ -97,91 +98,70 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
  	local miscTooltip = new("Tooltip"):Tooltip()
  
  	-- Controls: top bar, left side
@@ -2590,18 +2590,18 @@ index f408567..b592827 100644
 -			self:CloseBuild()
 -		end
 +	self.anchorTopBarLeft = new("Control"):Control(nil, { 10, 9, 0, 26 })
-+	self.controls.back = new("ButtonControl"):ButtonControl({ "LEFT", self.anchorTopBarLeft, "RIGHT" }, { 0, 0, 86, 26 }, "보관함", function()
++	self.controls.back = new("ButtonControl"):ButtonControl({ "LEFT", self.anchorTopBarLeft, "RIGHT" }, { 0, 0, 62, 26 }, "보관함", function()
 +		require("poeguide").library()
  	end)
 -	self.controls.save = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.back, "RIGHT" }, { 8, 0, 50, 20 }, "Save", function()
-+	self.controls.save = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.back, "RIGHT" }, { 6, 0, 64, 26 }, "저장", function()
++	self.controls.save = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.back, "RIGHT" }, { 4, 0, 46, 26 }, "저장", function()
  		self:SaveDBFile()
  	end)
  	self.controls.save.enabled = function()
  		return not self.dbFileName or self.unsaved
  	end
 -	self.controls.saveAs = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.save, "RIGHT" }, { 8, 0, 70, 20 }, "Save As", function()
-+	self.controls.saveAs = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.save, "RIGHT" }, { 6, 0, 128, 26 }, "다른 이름으로 저장", function()
++	self.controls.saveAs = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.save, "RIGHT" }, { 4, 0, 126, 26 }, "다른 이름으로 저장", function()
  		self:OpenSaveAsPopup()
  	end)
  	self.controls.saveAs.enabled = function()
@@ -2623,6 +2623,15 @@ index f408567..b592827 100644
 -		self.strLimited = bnw > limit
 -		return self.strWidth + 98
 -	end
++	self.controls.trash = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.saveAs, "RIGHT" }, { 4, 0, 46, 26 }, function()
++		return self.dbFileName and "^xE6AAA1삭제" or "삭제"
++	end, function()
++		ui.confirmTrash(self)
++	end)
++	self.controls.trash.flat = true
++	self.controls.trash.enabled = function() return not not self.dbFileName end
++	self.trashed = false
++
 +	-- Fixed file controls and a persistent title above the build summary.
 +	self.controls.buildName = new("Control"):Control(nil, { 14, 53, 284, 24 })
  	self.controls.buildName.Draw = function(control)
@@ -2636,7 +2645,7 @@ index f408567..b592827 100644
 -		SetViewport(x, y + 2, self.strWidth + 94, 16)
 -		DrawString(0, 0, "LEFT", 16, "VAR", "Current build:  "..self.buildName)
 +		local title = self.libraryTitle or (self.buildName == "Unnamed build" and "새 빌드" or self.buildName)
-+		local status = self.unsaved and "^xE3BF7C수정 중" or (self.dbFileName and "^x91C8B0저장됨" or "")
++		local status = self.unsaved and "^xE3BF7C수정 중" or (self.dbFileName and "^x91C8B0저장됨" or self.trashed and "^xE6AAA1삭제됨" or "")
 +		local available = width - (status == "" and 0 or 62)
 +		SetDrawColor(ui.text)
 +		SetViewport(x, y, available, height)
@@ -2666,10 +2675,10 @@ index f408567..b592827 100644
 -	self.controls.buildName.y = function()
 -		return buildNameConditional() and 32 or 0
 -	end
--
+ 
 -	-- Controls: top bar, right side
 -	self.anchorTopBarRight = new("Control"):Control(nil, { function() return main.screenW / 2 + self.controls.characterLevel.width + 10 end, 4, 0, 20 })
- 
+-
 -	local function getPointDisplayX() -- I had it hardcoded to -323 before switching to the control sizing
 -		return - (23 + self.controls.pointDisplay:GetSize() + self.controls.levelScalingButton:GetSize() + self.controls.characterLevel:GetSize())
 -	end
@@ -2696,7 +2705,7 @@ index f408567..b592827 100644
  		if control:IsMouseInBounds() then
  			SetDrawLayer(nil, 10)
  			miscTooltip:Clear()
-@@ -190,14 +161,14 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+@@ -190,14 +170,14 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
  			SetDrawLayer(nil, 0)
  		end
  	end
@@ -2713,7 +2722,7 @@ index f408567..b592827 100644
  		self.characterLevel = m_min(m_max(tonumber(buf) or 1, 1), 100)
  		self.configTab:BuildModList()
  		self.modFlag = true
-@@ -234,7 +205,7 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+@@ -234,7 +214,7 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
  			end
  		end
  	end
@@ -2722,7 +2731,7 @@ index f408567..b592827 100644
  		if value.classId ~= self.spec.curClassId then
  			if self.spec:CountAllocNodes() == 0 or self.spec:IsClassConnected(value.classId) then
  				self.spec:SelectClass(value.classId)
-@@ -261,13 +232,13 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+@@ -261,13 +241,13 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
  			end
  		end
  	end)
@@ -2738,7 +2747,7 @@ index f408567..b592827 100644
  		if value == "^7^7Loadouts:" or value == "^7^7-----" then
  			self.controls.buildLoadouts:SetSel(1)
  			return
-@@ -307,52 +278,37 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+@@ -307,52 +287,37 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
  	self.minionDisplayStats = displayStatsModule.minionDisplayStats
  	self.extraSaveStats = displayStatsModule.extraSaveStats
  
@@ -2820,7 +2829,7 @@ index f408567..b592827 100644
  		self.mainSocketGroup = index
  		self.modFlag = true
  		self.buildFlag = true
-@@ -364,13 +320,13 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+@@ -364,13 +329,13 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
  			self.skillsTab:AddSocketGroupTooltip(tooltip, socketGroup)
  		end
  	end
@@ -2836,7 +2845,7 @@ index f408567..b592827 100644
  		local mainSocketGroup = self.skillsTab.socketGroupList[self.mainSocketGroup]
  		local srcInstance = mainSocketGroup.displaySkillList[mainSocketGroup.mainActiveSkill].activeEffect.srcInstance
  		srcInstance.statSet = srcInstance.statSet or { }
-@@ -378,7 +334,7 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+@@ -378,7 +343,7 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
  		self.modFlag = true
  		self.buildFlag = true
  	end)
@@ -2845,7 +2854,7 @@ index f408567..b592827 100644
  		local mainSocketGroup = self.skillsTab.socketGroupList[self.mainSocketGroup]
  		local srcInstance = mainSocketGroup.displaySkillList[mainSocketGroup.mainActiveSkill].activeEffect.srcInstance
  		srcInstance.skillPart = index
-@@ -473,14 +429,39 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+@@ -473,14 +438,39 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
  		self.buildFlag = true
  	end)
  	self.controls.statBoxAnchor = new("Control"):Control({ "TOPLEFT", self.controls.mainSkillMinionSkillStatSet, "BOTTOMLEFT", true }, { 0, 2, 0, 0 })
@@ -2888,7 +2897,7 @@ index f408567..b592827 100644
  	end
  	self.controls.warnings = new("Control"):Control({"TOPLEFT",self.controls.statBox,"BOTTOMLEFT",true}, {0, 0, 0, 18})
  	self.controls.warnings.lines = {}
-@@ -491,7 +472,7 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
+@@ -491,14 +481,14 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
  		if #self.controls.warnings.lines > 0 then
  			local count = 0
  			for _ in pairs(self.controls.warnings.lines) do count = count + 1 end
@@ -2897,7 +2906,15 @@ index f408567..b592827 100644
  			local x, y = control:GetPos()
  			local width, height = control:GetSize()
  			DrawString(x, y + 2, "LEFT", 16, "FIXED", control.str)
-@@ -1089,18 +1070,12 @@ function buildMode:EstimatePlayerProgress()
+ 			if control:IsMouseInBounds() then
+ 				SetDrawLayer(nil, 10)
+ 				miscTooltip:Clear()
+-				for k,v in pairs(self.controls.warnings.lines) do miscTooltip:AddLine(16, v) end
++				for _, line in ipairs(control.lines) do miscTooltip:AddLine(16, ui.warning(line)) end
+ 				miscTooltip:Draw(x, y, width, height, main.viewPort)
+ 				SetDrawLayer(nil, 0)
+ 			end
+@@ -1089,18 +1079,12 @@ function buildMode:EstimatePlayerProgress()
  
  		self.Act = act
  
@@ -2921,7 +2938,7 @@ index f408567..b592827 100644
  		self.controls.pointDisplay.req = string.format(
  			"Required Level: %d\nEstimated Progress:\nAct: %s\nExtra Skillpoints: %d%s",
  			level, act == self.maxActs and "Endgame" or "Act " .. act, extra, labSuggest
-@@ -1425,9 +1400,9 @@ function buildMode:OnFrame(inputEvents)
+@@ -1425,9 +1409,9 @@ function buildMode:OnFrame(inputEvents)
  	local sideBarWidth = 312
  	local tabViewPort = {
  		x = sideBarWidth,
@@ -2933,7 +2950,7 @@ index f408567..b592827 100644
  	}
  	if self.viewMode == "IMPORT" then
  		self.importTab:Draw(tabViewPort, inputEvents)
-@@ -1460,22 +1435,19 @@ function buildMode:OnFrame(inputEvents)
+@@ -1460,22 +1444,19 @@ function buildMode:OnFrame(inputEvents)
  
  	SetDrawLayer(5)
  
@@ -2968,7 +2985,7 @@ index f408567..b592827 100644
  	self:DrawControls(main.viewPort)
  	if self.controls.breakdown.pinned and self.breakdownInputs and not self.selControl then
  		self:SelectControl(self.controls.breakdown)
-@@ -1563,8 +1535,7 @@ You should create a backup copy of the build before proceeding.
+@@ -1563,8 +1544,7 @@ You should create a backup copy of the build before proceeding.
  ]])
  	controls.convert = new("ButtonControl"):ButtonControl(nil, { -40, 170, 120, 20 }, "Convert to " .. currentVersion, function()
  		main:ClosePopup()
@@ -2978,7 +2995,7 @@ index f408567..b592827 100644
  	end)
  	controls.cancel = new("ButtonControl"):ButtonControl(nil, { 60, 170, 70, 20 }, "Cancel", function()
  		main:ClosePopup()
-@@ -2093,7 +2064,7 @@ function buildMode:RefreshSkillSelectControls(controls, mainGroup, suffix)
+@@ -2093,7 +2073,7 @@ function buildMode:RefreshSkillSelectControls(controls, mainGroup, suffix)
  		end
  		controls.mainSkill.enabled = #displaySkillList > 1
  		controls.mainSkill.selIndex = mainActiveSkill
@@ -2987,7 +3004,7 @@ index f408567..b592827 100644
  		controls.mainSkillPart.shown = false
  		controls.mainSkillMineCount.shown = false
  		controls.mainSkillStageCount.shown = false
-@@ -2112,7 +2083,7 @@ function buildMode:RefreshSkillSelectControls(controls, mainGroup, suffix)
+@@ -2112,7 +2092,7 @@ function buildMode:RefreshSkillSelectControls(controls, mainGroup, suffix)
  				end
  				controls.statSet.selIndex = activeEffect.srcInstance["statSet"..suffix] and activeEffect.srcInstance["statSet"..suffix][activeEffect.grantedEffect.id] or 1
  				controls.statSet.enabled = #controls.statSet.list > 1
@@ -2996,7 +3013,7 @@ index f408567..b592827 100644
  				if activeEffect.grantedEffect.parts and #activeEffect.grantedEffect.parts > 1 then
  					controls.mainSkillPart.shown = true
  					wipeTable(controls.mainSkillPart.list)
-@@ -2380,7 +2351,9 @@ end
+@@ -2380,7 +2360,9 @@ end
  ---@param actorName string
  function buildMode:AddDisplayStatList(statList, actor, actorName)
  	local statBoxList = self.controls.statBox.list
@@ -3006,7 +3023,7 @@ index f408567..b592827 100644
  		if not statData.flag or actor.mainSkill.activeEffect.statSet.skillFlags[statData.flag] then
  			local labelColor = "^7"
  			if statData.color then
-@@ -2409,7 +2382,7 @@ function buildMode:AddDisplayStatList(statList, actor, actorName)
+@@ -2409,7 +2391,7 @@ function buildMode:AddDisplayStatList(statList, actor, actorName)
  							end
  							t_insert(statBoxList, {
  								height = 16,
@@ -3015,7 +3032,7 @@ index f408567..b592827 100644
  								self:FormatStat({fmt = "1.f"}, skillData.dps * skillCount, overCapStatVal),
  							})
  							if skillData.skillPart then
-@@ -2461,6 +2434,7 @@ function buildMode:AddDisplayStatList(statList, actor, actorName)
+@@ -2461,6 +2443,7 @@ function buildMode:AddDisplayStatList(statList, actor, actorName)
  							height = 16,
  							labelColor..statData.label..":",
  							formattedStat,
@@ -3023,7 +3040,7 @@ index f408567..b592827 100644
  							breakdown = breakdown,
  							modNames = statData.modNames,
  							underline = { false, not not breakdown },
-@@ -2552,7 +2526,9 @@ end
+@@ -2552,7 +2535,9 @@ end
  -- Build list of side bar stats
  function buildMode:RefreshStatList()
  	self.controls.warnings.lines = {}
@@ -3034,7 +3051,7 @@ index f408567..b592827 100644
  	if self.calcsTab.mainEnv.player.mainSkill.infoMessage then
  			if #self.calcsTab.mainEnv.player.mainSkill.infoMessage > 40 then
  				for line in string.gmatch(self.calcsTab.mainEnv.player.mainSkill.infoMessage, "([^:]+)") do
-@@ -2566,7 +2542,7 @@ function buildMode:RefreshStatList()
+@@ -2566,7 +2551,7 @@ function buildMode:RefreshStatList()
  		end
  	end
  	if self.calcsTab.mainEnv.minion then
@@ -3043,7 +3060,7 @@ index f408567..b592827 100644
  		if self.calcsTab.mainEnv.minion.mainSkill.infoMessage then
  			-- Split the line if too long
  			if #self.calcsTab.mainEnv.minion.mainSkill.infoMessage > 40 then
-@@ -2582,13 +2558,15 @@ function buildMode:RefreshStatList()
+@@ -2582,13 +2567,15 @@ function buildMode:RefreshStatList()
  		end
  		self:AddDisplayStatList(self.minionDisplayStats, self.calcsTab.mainEnv.minion, "minion")
  		t_insert(statBoxList, { height = 10 })

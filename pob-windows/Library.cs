@@ -108,18 +108,38 @@ internal sealed class Library
     public string Resolve(string id)
     {
         var path=paths.First(entry=>entry.Value==id).Key;
+        ValidateFile(path);
+        return path;
+    }
+    void ValidateFile(string path)
+    {
+        string relative=Path.GetRelativePath(Root,path);
+        if(Path.IsPathRooted(relative)||relative.StartsWith("..\\",StringComparison.Ordinal)||
+           !path.EndsWith(".xml",StringComparison.OrdinalIgnoreCase)||Path.GetFileName(path).StartsWith('.')||
+           Path.GetFileName(path).Equals("~~temp~~.xml",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException();
         for(var dir=Path.GetDirectoryName(path);dir!=null&&!dir.Equals(Root,StringComparison.OrdinalIgnoreCase);dir=Path.GetDirectoryName(dir))
             if(Link(dir))throw new InvalidDataException();
         Inspect(ReadXml(path));
-        return path;
     }
     public static string? DisplayTitle(string path)=>ReadJson(Info(path))["title"]?.ToString();
     static long Modified(string path)=>new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds();
     public string Trash(string id,long modified,Action<string> recycle)
     {
-        string path=Resolve(id), info=Info(path);
-        if(originals[id]["modified"]!.GetValue<long>()!=modified||Modified(path)!=modified)
-            throw new IOException();
+        if(originals[id]["modified"]!.GetValue<long>()!=modified)throw new IOException();
+        return TrashFile(paths.First(entry=>entry.Value==id).Key,modified,recycle);
+    }
+    public long TrashVersion(string path)
+    {
+        path=Path.GetFullPath(path);
+        ValidateFile(path);
+        return Modified(path);
+    }
+    public string TrashFile(string path,long modified,Action<string> recycle)
+    {
+        path=Path.GetFullPath(path);
+        if(TrashVersion(path)!=modified)throw new IOException();
+        string info=Info(path);
         bool annotated=true;
         try{
             if((File.GetAttributes(info)&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=0)
@@ -142,8 +162,7 @@ internal sealed class Library
                 infoMoved=true;
             }
             recycle(folder);
-            paths.Remove(path);
-            originals.Remove(id);
+            if(paths.Remove(path,out string? id))originals.Remove(id);
             return path;
         }catch{
             // Never replace a concurrent save, or recursively remove any files.

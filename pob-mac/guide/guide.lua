@@ -78,7 +78,8 @@ function launch:OnFrame(...)
 	if guide.deleted then
 		for path in guide.deleted do
 			if current.dbFileName and current.dbFileName:gsub("\\", "/") == path then
-				current.dbFileName, current.libraryTitle, lastFile = false, nil, nil
+				BuildUI.detachFile(current)
+				lastFile = nil
 			end
 		end
 	end

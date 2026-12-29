@@ -53,6 +53,22 @@ do
 				end
 				assert(after==savedBuild and b.unsaved and not b.dbFileName and not b.libraryTitle)
 				ConPrintf("WK TEST PASS round trip preserves unsaved PoB")
+				assert(not b.controls.trash:IsEnabled())
+				local name=assert(native.saveCharacter(after,"QA 편집기"))
+				local path=main.buildPath..name..".xml"
+				b.dbFileName=path
+				assert(b.controls.trash:IsEnabled())
+				b.controls.trash:Click()
+				assert(main.popups[1].enterControl=="cancel")
+				main.popups[1].controls.cancel:Click()
+				assert(b.dbFileName==path and native.editorTrash(path))
+				b.controls.trash:Click()
+				main.popups[1].controls.confirm:Click()
+				assert(not b.dbFileName and not native.editorTrash(path) and b.unsaved)
+				assert(not b.controls.trash:IsEnabled() and b:SaveDB("code")==savedBuild)
+				assert(BuildUI.warning("You have 9 Weapon set 2 passives available"):find("무기 세트 2"))
+				assert(BuildUI.warning("You do not meet the Dexterity requirement of Lightning Arrow"):find("번개 화살"))
+				ConPrintf("WK TEST PASS editor deletion, cancel, unsaved draft and Korean warnings")
 				stage=3
 				frame=0
 			end

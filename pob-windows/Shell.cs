@@ -149,6 +149,15 @@ internal sealed class Shell : Form
         var value=JsonNode.Parse(json)!;
         lock(library)return library.Import(Encoding.UTF8.GetBytes(value["xml"]!.GetValue<string>()),value["title"]!.GetValue<string>());
     }
+    public string EditorTrash(string json){
+        var request=JsonNode.Parse(json)!;
+        var path=request["path"]!.GetValue<string>();
+        lock(library){
+            if(request["modified"]==null)return library.TrashVersion(path).ToString();
+            library.TrashFile(path,request["modified"]!.GetValue<long>(),RecycleBin.Move);
+            return "ok";
+        }
+    }
     public void RenderCharacter(string state){
         if(character.Visible)character.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new {state=JsonNode.Parse(state)}));
     }

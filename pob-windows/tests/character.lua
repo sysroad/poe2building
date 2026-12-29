@@ -17,6 +17,14 @@ function launch:DownloadPage(url, callback, params)
     if url == "https://poe.kakaogames.com/oauth/token" then
         assert(callbackClient:receive("*a"):find("200 OK",1,true))
         callbackClient:close()
+        if os.getenv("GITHUB_ACTIONS") == "true" then
+            local bridge = require("poeguide")
+            local name = assert(bridge.saveCharacter("<PathOfBuilding2><Build level='20' className='Ranger'/></PathOfBuilding2>", "QA 편집기"))
+            local path = main.buildPath .. name .. ".xml"
+            local stamp = assert(bridge.editorTrash(path))
+            assert(not bridge.editorTrash(path, stamp - 1))
+            assert(bridge.editorTrash(path, stamp) and not bridge.editorTrash(path))
+        end
         -- Probe Schannel in the same private worker without any login data.
         local probe = "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/e149e23ace8f0af29a50b385d0703c28b3b74701/src/GameVersions.lua"
         return download(self, probe, function(response, err)
