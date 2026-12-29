@@ -33,6 +33,39 @@ function launch:DownloadPage(url, callback, params)
             download(self, fixture .. "/token", callback, params)
         end, {private = true})
     end
+    if url:match("^https://api%.pathofexile%.com/character/poe2/[^/]+$") then
+        return download(self, fixture .. "/character", callback, params)
+    end
     assert(url == "https://api.pathofexile.com/character/poe2")
     return download(self, fixture .. "/characters", callback, params)
+end
+
+-- Verify the running editor, not just the WebView's selected tab.
+local frame = launch.OnFrame
+local bridge = require("poeguide")
+local direct, saved, confirmed
+function launch:OnFrame(...)
+    frame(self, ...)
+    if saved or not main or main.mode ~= "BUILD" or main.newMode or bridge.visible() then return end
+    local b = main.modes.BUILD
+    if not b or b.characterLevel ~= 50 or b.buildName ~= "시험" then return end
+    if direct and not confirmed and main.popups[1] then
+        assert(main.popups[1].controls.confirm)
+        confirmed = true
+        main.popups[1].controls.confirm:Click()
+        return
+    end
+    if not direct and not b.dbFileName and b.unsaved then
+        direct = true
+    elseif confirmed and b.dbFileName and not b.unsaved then
+        saved = true
+    else
+        return
+    end
+    assert(b.spec.curClassName == "Ranger")
+    local xml = b:SaveDB("code")
+    assert(xml:find("Rough Greaves", 1, true) and xml:find("Lightning Arrow", 1, true))
+    assert(not xml:find("fixture_only", 1, true))
+    local flag = saved and "/saved.ok" or "/direct.ok"
+    assert(io.open(os.getenv("POB_USER_DIR") .. flag, "w")):close()
 end

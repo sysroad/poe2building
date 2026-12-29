@@ -6,6 +6,8 @@ on:
       - '.github/workflows/desktop.yml'
       - 'pob-mac/**'
       - 'pob-windows/**'
+      - 'windows-engine/**'
+      - '.github/workflows/windows-engine.yml'
       - 'release/**'
       - 'guide-data/**'
       - 'notices/**'
@@ -19,8 +21,9 @@ permissions:
 jobs:
   mac:
     if: >-
-      github.event_name != 'push' || !contains(github.event.head_commit.message, '[release v0.0.1]') ||
-      !contains(github.event.head_commit.message, 'Verified-run: ')
+      github.event_name != 'push' || (!contains(github.event.head_commit.message, '[windows only]') &&
+      (!contains(github.event.head_commit.message, '[release v0.0.1]') ||
+       !contains(github.event.head_commit.message, 'Verified-run: ')))
     name: Apple Silicon
     runs-on: macos-26
     timeout-minutes: 60
@@ -76,16 +79,20 @@ jobs:
             storage/pob-mac/dist/updates.json
             storage/pob-mac/dist/SHA256SUMS
 
-  windows:
+  graphics:
     if: >-
       github.event_name != 'push' || !contains(github.event.head_commit.message, '[release v0.0.1]') ||
       !contains(github.event.head_commit.message, 'Verified-run: ')
+    uses: ./.github/workflows/windows-engine.yml
+
+  windows:
+    needs: graphics
     name: Windows x64
     runs-on: windows-latest
     timeout-minutes: 30
     env:
       PYTHONUTF8: '1'
-      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      CARGO_TERM_COLOR: never
     steps:
       - name: Preserve patch and guide file contents
         run: |
@@ -97,9 +104,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/download-artifact@v4
         with:
-          dotnet-version: '10.0.x'
+          name: windows-runtime
+          path: storage/pob-mac/win/runtime
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: windows-cargo-${{ hashFiles('pob-windows/Cargo.lock') }}
+      - name: Select stable Rust for MSVC
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc -V
       - name: Build and verify Windows application
         run: python -u pob-windows/package.py
       - uses: actions/upload-artifact@v4
@@ -126,6 +145,7 @@ jobs:
     concurrency: publish-v0.0.1
     env:
       GH_REPO: ${{ github.repository }}
+      WINDOWS_ONLY: ${{ contains(github.event.head_commit.message, '[windows only]') }}
     steps:
       - name: Read release files and verify build provenance
         id: source
@@ -148,15 +168,15 @@ jobs:
             gh api "$api/actions/runs/$run" > run.json
             jq -e '.path == ".github/workflows/desktop.yml" and .event == "push" and .head_branch == "main"' run.json
             jq -e '.conclusion == "success"' run.json
-            gh api "$api/actions/runs/$run/jobs" | jq -e '
-              any(.jobs[]; .name == "Apple Silicon" and .conclusion == "success") and
+            gh api "$api/actions/runs/$run/jobs" | jq -e --arg win "$WINDOWS_ONLY" '
+              ($win=="true" or any(.jobs[]; .name == "Apple Silicon" and .conclusion == "success")) and
               any(.jobs[]; .name == "Windows x64" and .conclusion == "success")'
             source=$(jq -r .head_sha run.json)
             # Each tree SHA covers every file in that directory, recursively.
             for ref in "$source" "$GITHUB_SHA"; do
               gh api "$api/git/trees/$ref" | jq -ce '
-                [.tree[] | select(.path | IN("pob-mac","pob-windows","guide-data","notices","LICENSE","package.json")) | [.path,.sha]]
-                | if length == 6 then . else error("Incomplete build input list") end' > "$ref.inputs"
+                [.tree[] | select(.path | IN("pob-mac","pob-windows","windows-engine","guide-data","notices","LICENSE","package.json")) | [.path,.sha]]
+                | if length == 7 then . else error("Incomplete build input list") end' > "$ref.inputs"
             done
             cmp "$source.inputs" "$GITHUB_SHA.inputs"
           fi
@@ -165,7 +185,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Reuse published Mac and guide files on Windows-only replacements
+        if: env.WINDOWS_ONLY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v0.0.1 -D uploads -p '*.dmg' -p PoE2-Guide.sqlite -p updates.json -p SHA256SUMS
+          (cd uploads && sha256sum -c SHA256SUMS --ignore-missing)
       - uses: actions/download-artifact@v4
+        if: env.WINDOWS_ONLY != 'true'
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.source.outputs.run }}
@@ -180,7 +209,7 @@ jobs:
       - name: Verify both packages and prepare the update feed
         run: |
           set -euo pipefail
-          (cd uploads && sha256sum -c SHA256SUMS)
+          if [[ "$WINDOWS_ONLY" != true ]]; then (cd uploads && sha256sum -c SHA256SUMS); fi
           node release/prepare.mjs uploads
           cd uploads
           sha256sum -c SHA256SUMS
@@ -189,7 +218,7 @@ jobs:
           test "$(unzip -Z1 PoE2-Builds-0.0.1-win-x64.zip | awk -F/ '$1=="src" && $2=="TreeData" {print $3}' | sort -u)" = 1_0
           unzip -p PoE2-Builds-0.0.1-win-x64.zip src/i18n/tree-index.txt > ../windows-index
           echo "e062cdb6641b9716cefee5241f378a59a5384a0d3cddd63d85a5f5cc6e829332  ../windows-index" | sha256sum -c -
-      - name: Replace both verified desktop packages on the existing release
+      - name: Replace verified desktop packages on the existing release
         if: contains(github.event.head_commit.message, '[replace desktop]')
         env:
           GH_TOKEN: ${{ github.token }}

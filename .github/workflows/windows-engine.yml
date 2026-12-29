@@ -1,8 +1,6 @@
 name: Windows graphics runtime
 on:
-  push:
-    branches: [main]
-    paths: ['windows-engine/**', '.github/workflows/windows-engine.yml']
+  workflow_dispatch:
   workflow_call:
 permissions:
   contents: read
@@ -17,7 +15,6 @@ jobs:
       - run: |
           git config --global core.autocrlf false
           git config --global core.longpaths true
-          mkdir vcpkg-cache
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

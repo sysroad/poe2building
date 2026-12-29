@@ -1,0 +1,44 @@
+[package]
+name = "poe2builds"
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "PoE2Builds"
+path = "src/main.rs"
+
+[features]
+default = ["rusqlite/bundled"]
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+flate2 = "1"
+getrandom = "0.4"
+roxmltree = "0.21"
+rusqlite = "0.44"
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+url = "2"
+walkdir = "2"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39.1"
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+    "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Networking_WinHttp",
+    "Win32_System_Com", "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader", "Win32_System_Threading",
+    "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging"
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

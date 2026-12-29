@@ -75,13 +75,13 @@ PoB 엔진은 시작 시 연결 대상이 없는 패시브 노드에 경고를 �
 
 ### Windows x64
 
-Git, Python 3.11 이상, Node.js 24, .NET 10 SDK와 WebView2 Runtime이 있는 Windows에서 실행합니다.
+Git, Python 3.11 이상, Node.js 24, Rust stable MSVC x64, CMake, Visual Studio C++ 빌드 도구와 WebView2 Runtime이 있는 Windows에서 실행합니다. 최초 빌드는 고정한 SimpleGraphic 소스와 vcpkg 의존성을 받습니다. 엔진 코드를 변경한 경우 먼저 `python windows-engine/build.py`를 실행하세요.
 
 ```powershell
 python pob-windows/package.py
 ```
 
-Windows 패키지는 고정 버전의 SimpleGraphic과 PoB 0.28.0을 사용합니다. 실행 파일과 런타임을 조립한 후 임시 프로필로 보관함·가이드·편집기·캐릭터 화면을 확인합니다. 양쪽 패키지의 출력 위치는 `storage/pob-mac/dist/`입니다.
+Windows는 Rust와 Win32로 창과 탭을 관리합니다. 로컬 화면에는 WebView2를 사용하고 PoB 0.28.0의 Lua 계산과 인증 흐름을 유지합니다. .NET 설치는 필요하지 않습니다. 임시 프로필에서 보관함과 DB 패치, 모의 인증, 캐릭터를 바로 열거나 저장한 뒤 여는 동작, 콘솔 표시 여부를 검사합니다. 테스트용 Lua 파일은 배포 ZIP을 닫은 후 별도 실행 폴더에 추가합니다. 양쪽 패키지의 출력 위치는 `storage/pob-mac/dist/`입니다.
 
 ## 소스 구성
 

@@ -49,29 +49,35 @@ def extract(archive, dest, include):
                 z.extract(f,dest)
 
 
-def licenses(dest):
+def licenses(dest, metadata):
     shutil.copytree(root/'notices',dest)
     shutil.copy(root/'LICENSE',dest/'PoE2Builds.txt')
     shutil.copy(root/'guide-data/assets/fonts/OFL.txt',dest/'Pretendard.txt')
-    assets=json.loads((win/'obj/project.assets.json').read_bytes())
-    packages=list(assets['libraries'].values())
-    for framework in assets['project']['frameworks'].values():
-        for dep in framework.get('downloadDependencies',[]):
-            packages.append({'type':'package','path':dep['name'].lower()+'/'+dep['version'][1:].split(',')[0]})
-    for package in packages:
-        if package.get('type')!='package':continue
-        for basepath in assets['packageFolders']:
-            directory=Path(basepath)/package['path']
-            if not directory.is_dir():continue
-            for f in directory.iterdir():
-                if f.is_file() and f.stem.lower() in ('license','notice','third-party-notices','thirdpartynotices'):
-                    shutil.copy(f,dest/(directory.parent.name+'-'+f.stem+'.txt'))
+    shutil.copytree(win/'notices',dest,dirs_exist_ok=True)
+    shutil.copytree(cache/'runtime/notices',dest/'native')
+    index=[]
+    for dep in metadata['packages']:
+        if dep['source'] is None:
+            if dep['name']!='poe2builds' or dep['version']!=version:
+                raise ValueError('App version mismatch')
+            continue
+        key=dep['name']+'-'+dep['version']
+        index.append(' '.join([key,dep['license'] or '',dep['repository'] or '']))
+        for f in Path(dep['manifest_path']).parent.iterdir():
+            if f.is_file() and f.name.upper().startswith(('LICENSE','LICENCE','NOTICE','COPYING','COPYRIGHT')):
+                folder=dest/'rust'/key
+                folder.mkdir(parents=True,exist_ok=True)
+                shutil.copy(f,folder)
+    (dest/'Rust-dependencies.txt').write_text('\n'.join(sorted(index))+'\n',encoding='utf-8')
 
 
 def build():
-    upstream = download(cache/'upstream.zip',
-        'https://github.com/mibesr/PathOfBuilding-i18n/releases/download/pob-v0.2.2/PathOfBuilding-i18n-Win-PoE2-0.25.0-x64.zip',
-        '43ff9219beb5aa5c81cbc1c47ca002fc08be7641f1f5f102023667980bcf3958')
+    triple='x86_64-pc-windows-msvc'
+    if not (cache/'runtime/SimpleGraphic.dll').is_file():
+        run(sys.executable,root/'windows-engine/build.py')
+    run('cargo','build','--locked','--release','--target',triple,cwd=win)
+    metadata=json.loads(subprocess.check_output(['cargo','metadata','--format-version','1',
+                        '--locked','--filter-platform',triple],cwd=win))
     data = download(base/'data30.zip',
         'https://github.com/Hsiung-Shao/PobTools-zh/releases/download/data-30/PobTools-DataV2-30.zip',
         '7e1d94df79dd5195a12e5ed496e50c920abf049b911d9be81ba0862464612e3d')
@@ -84,10 +90,12 @@ def build():
     pob=checkout('PathOfBuildingCommunity/PathOfBuilding-PoE2','v0.28.0',
         'e149e23ace8f0af29a50b385d0703c28b3b74701',engine,'poe2.patch')
     app=work/'app'
-    extra=[] if os.name=='nt' else ['--source',str(cache/'packages'),'-p:NuGetAudit=false']
-    run('dotnet','publish',win/'PoE2Builds.csproj','-c','Release','-r','win-x64',
-        '--self-contained','true','--disable-build-servers','-o',app,*extra)
-    extract(upstream,app,lambda f:('/' not in f and f.endswith('.dll')) or f.startswith('SimpleGraphic/Fonts/'))
+    app.mkdir()
+    exe=Path(metadata['target_directory'])/triple/'release/PoE2Builds.exe'
+    shutil.copy(exe,app)
+    for f in (cache/'runtime').glob('*.dll'):
+        shutil.copy(f,app)
+    shutil.copytree(pob/'runtime/SimpleGraphic/Fonts',app/'SimpleGraphic/Fonts')
     extract(data,app,lambda f:f.startswith('Data/poe2/ko-KR/') and f.endswith('.json'))
     shutil.copytree(pob/'runtime/lua',app/'lua')
     src=app/'src'
@@ -106,30 +114,35 @@ def build():
         shutil.copy(mac/'guide'/name,src/'i18n')
     run(sys.executable,mac/'stage-trees.py',engine,src)
     run('node',mac/'pack-ui.mjs',app/'Guide')
-    licenses(app/'notices')
-    for name in ['PoE2Builds.exe','SimpleGraphic.dll','lua51.dll','Guide/library.html','WebView2Loader.dll',
-                 'Data/poe2/ko-KR/meta.json','src/Launch.lua','e_sqlite3.dll','src/i18n/guide.lua']:
+    licenses(app/'notices',metadata)
+    for name in ['PoE2Builds.exe','SimpleGraphic.dll','lua51.dll','Guide/library.html','Guide/character.html',
+                 'Data/poe2/ko-KR/meta.json','src/Launch.lua','lcurl.dll','src/i18n/guide.lua']:
         if not (app/name).is_file():raise FileNotFoundError(name)
     archive=output/f'PoE2-Builds-{version}-win-x64.zip'
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
         for f in sorted(app.rglob('*')):
             if not f.is_file():continue
             name=f.relative_to(app).as_posix()
-            if f.name in ('Settings.xml','starters.json','.env','.DS_Store') or f.suffix in ('.sqlite','.pobinfo','.pdb','.log'):
+            if f.name in ('Settings.xml','windows-qa.lua','coreclr.dll','hostfxr.dll','clrjit.dll','starters.json','.env','.DS_Store') or f.suffix in ('.sqlite','.pobinfo','.pdb','.log','.cs','.csproj'):
                 raise ValueError('Unexpected package resource '+name)
             z.write(f,name)
-    print('Packaged',archive,archive.stat().st_size,flush=True)
+    size=archive.stat().st_size
+    print('Packaged',archive,size,'bytes. Rust executable',exe.stat().st_size,flush=True)
+    if size>=160_000_000:
+        raise ValueError('Windows package size regression')
     if os.name=='nt':
         test=work/'verify'
         run('node',mac/'pack-db.mjs','--out',test,'--version','2026.12.29.1')
-        shutil.copy(mac/'tests/roundtrip.xml',test)
+        run('node',mac/'tests/patch.mjs',test/'patch',test/'PoE2-Guide.sqlite')
+        os.environ['POB_TEST_DB']=str(test/'patch')
+        run('cargo','test','--locked','--release','--target',triple,cwd=win)
         try:
             run(sys.executable,win/'tests/verify.py',app,test)
         except Exception:
             for error in app.glob('*-failure.txt'):
                 print(error.read_text(encoding='utf-8'))
             raise
-        print('PASS x64 runtime, paired trash and rollback, automatic DB install, editor window, hidden startup console, browser callback, Schannel, mock character list and campaign')
+        print('PASS x64 runtime, paired trash and rollback, automatic DB install, editor window, no console show event, browser callback, Schannel, direct draft and saved character with gear and skills, logout and campaign')
 
 
 if __name__=='__main__':

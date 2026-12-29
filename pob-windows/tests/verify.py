@@ -26,9 +26,17 @@ class Fixture(BaseHTTPRequestHandler):
         self.respond(dict(expires_in=60, access_token="fixture_only", token_type="bearer", scope="account:characters"))
 
     def do_GET(self):
-        if self.path != "/characters" or self.headers.get("Authorization") != "Bearer fixture_only":
+        if self.path not in ("/characters", "/character") or self.headers.get("Authorization") != "Bearer fixture_only":
             return self.send_error(403)
-        self.respond(dict(characters=[dict(name="시험", league="Standard", level=50, **{"class":"Ranger"})]))
+        hero = {"name": "시험", "class": "Ranger", "league": "Standard", "level": 50}
+        if self.path == "/characters":
+            return self.respond(dict(characters=[hero]))
+        hero.update(passives={"hashes": []}, jewels=[], equipment=[dict(
+            inventoryId="Boots", name="", typeLine="Rough Greaves", baseType="Rough Greaves",
+            frameType=0, ilvl=3, id="qa-item"
+        )], skills=[dict(typeLine="Lightning Arrow", socketedItems=[],
+                         properties=[dict(name="Level", values=[["1", 0]])])])
+        self.respond(dict(character=hero))
 
 
 if __name__ == "__main__":
@@ -41,5 +49,7 @@ if __name__ == "__main__":
             entry.write('\ndofile("windows-qa.lua")\n')
         try:
             subprocess.run([app/"PoE2Builds.exe", "--verify", test], cwd=app, check=True, timeout=190)
+            if not (app/"ui-pass.txt").exists():
+                raise RuntimeError("Windows app exited before completing UI checks")
         finally:
             server.shutdown()

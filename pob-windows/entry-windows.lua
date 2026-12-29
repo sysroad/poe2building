@@ -21,7 +21,7 @@ local function query(op, text)
     if n > 0 then return ffi.string(buf, n) end
 end
 local function send(op, text) return bridge(op, text, nil, 0) end
-local lastMode
+local lastMode, deferredOpen
 package.preload.poeguide = function()
     return {
         start = function(path)
@@ -40,7 +40,28 @@ package.preload.poeguide = function()
         cardTitle = function(path)
             if type(path) == "string" then return query(7, path) end
         end,
-        characterPoll = function() return query(9) end,
+        characterPoll = function()
+            -- A modal already open in the editor must be dismissed before
+            -- guide.lua consumes a one-frame character draft.
+            if deferredOpen then
+                if send(1) == 1 then
+                    deferredOpen = nil
+                elseif main.popups[1] then
+                    return
+                else
+                    local pending = deferredOpen
+                    deferredOpen = nil
+                    return pending
+                end
+            end
+            local message = query(9)
+            if message and main.popups[1] and json.decode(message).action == "open" then
+                deferredOpen = message
+                send(2)
+                return
+            end
+            return message
+        end,
         deleted = function() return query(12) end,
         editorTrash = function(path, modified)
             local answer = query(13, json.encode({path=path, modified=modified}))
