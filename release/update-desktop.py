@@ -1,4 +1,4 @@
-"""Publish a verified Windows repair without replacing the Mac installer or guide DB."""
+"""Replace both desktop packages while keeping the published guide DB."""
 from pathlib import Path
 import hashlib
 import json
@@ -13,7 +13,7 @@ FEED = "updates.json"
 SUMS = "SHA256SUMS"
 PACKAGES = ("PoE2-Builds-0.0.1-arm64.dmg", "PoE2-Builds-0.0.1-win-x64.zip")
 MAC, WINDOWS = PACKAGES
-ORDER = (WINDOWS, SUMS, FEED)
+ORDER = (MAC, WINDOWS, SUMS, FEED)
 
 
 def gh(*args):
@@ -51,21 +51,24 @@ def replace(uploads, temp):
         raise ValueError("Expected a mutable, published release")
     endpoint = f"releases/{release['id']}"
     old = {a["name"]: a for a in release["assets"]}
-    if set(old) != set(ORDER) | {MAC, DB}:
+    if set(old) != set(ORDER) | {DB}:
         raise ValueError("Unexpected release contents")
-    # Keep the verified Mac installer and guide byte-for-byte, including their
-    # published hashes. The repair only changes the Windows archive and feed.
-    gh("release", "download", TAG, "-D", temp, "-p", FEED)
-    verify(old[FEED], temp / FEED)
-    for name in (DB, MAC):
-        verify(old[name], uploads / name)
-    built = json.loads((uploads / FEED).read_text())
+    # SQLite build timestamps can differ even when the guide entries match.
+    # Reuse the exact published DB and checksum in the new feed.
+    gh("release", "download", TAG, "-D", temp, "-p", FEED, "-p", DB)
+    for name in (DB, FEED):
+        verify(old[name], temp / name)
+    feed = json.loads((uploads / FEED).read_text())
     original = json.loads((temp / FEED).read_text())
-    for key in ("format", "appVersion", "database", "patches", "full", "app"):
-        if built[key] != original[key]:
-            raise ValueError("Windows repair cannot change " + key)
-    if built["windows"]["size"] >= 220_000_000:
-        raise ValueError("Expected lightweight Windows package")
+    for key in ("format", "appVersion", "database", "patches"):
+        if feed[key] != original[key]:
+            raise ValueError("App-only replacement cannot change " + key)
+    if feed["app"]["size"] >= 170_000_000 or feed["windows"]["size"] >= 220_000_000:
+        raise ValueError("Expected lightweight desktop packages")
+    shutil.copyfile(temp / DB, uploads / DB)
+    feed["full"] = original["full"]
+    (uploads / FEED).write_text(json.dumps(feed, indent=2) + "\n")
+    subprocess.run(["node", "release/prepare.mjs", uploads], check=True)
     subprocess.run(["sha256sum", "-c", SUMS], cwd=uploads, check=True)
     if api("git/ref/heads/main")["object"]["sha"] != os.environ["GITHUB_SHA"]:
         raise RuntimeError("main advanced during release preparation")
@@ -82,12 +85,14 @@ def replace(uploads, temp):
             verify(staged[prefix + name], uploads / name)
             if staged[name]["id"] != old[name]["id"]:
                 raise RuntimeError("Release changed during upload")
+        if api("git/ref/heads/main")["object"]["sha"] != os.environ["GITHUB_SHA"]:
+            raise RuntimeError("main advanced during upload")
         for name in ORDER:
             rename(old[name], backup + name)
             rename(staged[prefix + name], name)
         gh("release", "edit", TAG, "--notes-file", "release/0.0.1.md")
         current = {a["name"]: a for a in api(endpoint)["assets"]}
-        for name in (*ORDER, MAC, DB):
+        for name in (*ORDER, DB):
             verify(current[name], uploads / name)
     except Exception:
         # Resolve by ID again in case a request succeeded but its response was lost.
